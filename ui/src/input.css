@@ -142,6 +142,8 @@ h1 { margin: 6px 0 0; font-size: 24px; font-weight: 650; letter-spacing: -.035em
 .project-intro strong { color: var(--text); font-size: 11px; }
 .project-intro span, .project-info span { color: var(--faint); font-size: 8px; }
 .project-info strong { overflow: hidden; color: var(--text); font: 10px Consolas, monospace; text-overflow: ellipsis; white-space: nowrap; }
+.project-link { padding: 0; border: 0; background: transparent; color: var(--accent); font: 10px Consolas, monospace; text-align: left; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; cursor: pointer; }
+.project-link:hover { text-decoration: underline; }
 .section-title { margin: 24px 0 12px; color: var(--secondary); font: 10px Consolas, monospace; letter-spacing: .12em; text-transform: uppercase; }
 .grid { display: grid; gap: 13px; }
 .grid-two { grid-template-columns: repeat(2,minmax(0,1fr)); }
@@ -167,6 +169,9 @@ h1 { margin: 6px 0 0; font-size: 24px; font-weight: 650; letter-spacing: -.035em
 .button:hover { border-color: var(--accent); background: var(--card-hover); transform: translateY(-1px); }
 .button.primary-gold, .button.primary-cyan { border-color: var(--accent); background: var(--accent); color: var(--accent-text); }
 .button.primary-gold:hover, .button.primary-cyan:hover { background: var(--accent-hover); }
+.apply-pending-button { border-color: #f5b014; background: color-mix(in srgb,#f5b014 16%,var(--card)); color: var(--text); }
+.apply-pending-button:not(:disabled) { box-shadow: 0 0 12px color-mix(in srgb,#f5b014 25%,transparent); }
+.apply-pending-button:hover:not(:disabled) { border-color: #ffd05a; background: color-mix(in srgb,#f5b014 24%,var(--card)); }
 .button.danger { border-color: var(--danger); background: color-mix(in srgb,var(--danger) 12%,transparent); color: var(--danger); }
 .button:disabled { opacity: .55; cursor: not-allowed; transform: none; }
 .gauge-card { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 178px; padding: 13px; }
@@ -176,11 +181,11 @@ h1 { margin: 6px 0 0; font-size: 24px; font-weight: 650; letter-spacing: -.035em
 .gauge-track, .gauge-fill { fill: none; stroke-width: 12; stroke-linecap: round; }
 .gauge-track { stroke: var(--chip); }
 .gauge-fill { stroke: var(--green); stroke-dasharray: 220; stroke-dashoffset: 220; transition: stroke-dashoffset .6s ease, stroke .3s ease; }
-.gauge-center { position: absolute; right: 0; bottom: 1px; left: 0; text-align: center; }
+.gauge-center { position: static; margin-top: -1px; text-align: center; }
 .gauge-score { font: 700 26px Consolas, monospace; letter-spacing: -.06em; }
 .gauge-score small { color: var(--faint); font-size: 10px; }
 .gauge-status { margin-top: 2px; color: var(--muted); font-size: 9px; }
-.gauge-needle { position: absolute; bottom: 9px; left: calc(50% - 1px); width: 2px; height: 53px; transform-origin: 50% 100%; transform: rotate(-90deg); opacity: 0; transition: transform .6s ease, opacity .2s ease; }
+.gauge-needle { position: absolute; bottom: 8px; left: calc(50% - 1px); z-index: 1; width: 2px; height: 53px; transform-origin: 50% 100%; transform: rotate(-90deg); opacity: 0; transition: transform .6s ease, opacity .2s ease; }
 .gauge-needle::before { position: absolute; bottom: 0; width: 2px; height: 47px; border-radius: 3px; background: var(--text); content: ""; }
 .gauge-needle::after { position: absolute; bottom: -4px; left: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--text); content: ""; }
 .gauge-time { margin-top: 1px; color: var(--faint); font: 9px Consolas, monospace; }
@@ -243,6 +248,7 @@ h1 { margin: 6px 0 0; font-size: 24px; font-weight: 650; letter-spacing: -.035em
 .toggle-line { display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 12px 14px; }
 .tweak-grid { margin-top: 12px; }
 .tweak-card { min-height: 122px; padding: 13px 14px; }
+.tweak-card.pending-change { border-color: #f5b014; box-shadow: 0 0 0 1px color-mix(in srgb,#f5b014 20%,transparent); }
 .tweak-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .tweak-card-title { color: var(--text); font-size: 11px; font-weight: 650; }
 .tweak-card-detail { min-height: 32px; margin-top: 7px; color: var(--muted); font-size: 9px; line-height: 1.5; }
@@ -260,10 +266,6 @@ h1 { margin: 6px 0 0; font-size: 24px; font-weight: 650; letter-spacing: -.035em
 .check-row input { accent-color: var(--accent); margin-top: 2px; }
 .check-row strong { display: block; color: var(--text); font-size: 10px; font-weight: 600; }
 .check-row span { display: block; margin-top: 4px; color: var(--faint); font-size: 9px; line-height: 1.5; }
-.health-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 3px; border-bottom: 1px solid var(--border); color: var(--muted); font-size: 10px; }
-.health-row:last-child { border-bottom: 0; }
-.pass-mark { color: var(--green); font: 10px Consolas, monospace; }
-.fail-mark { color: var(--warning); font: 10px Consolas, monospace; }
 .empty-state { padding: 25px 15px; color: var(--muted); text-align: center; font-size: 11px; line-height: 1.7; }
 #hardware-error details { margin-top: 6px; }
 #hardware-error summary { color: var(--accent); cursor: pointer; }
@@ -272,19 +274,20 @@ h1 { margin: 6px 0 0; font-size: 24px; font-weight: 650; letter-spacing: -.035em
 .toast.show { opacity: 1; transform: translateY(0); }
 .toast.error { border-color: rgba(239,85,82,.6); color: #ffb7b7; }
 dialog { width: min(440px,calc(100vw - 40px)); padding: 0; outline: none; border: 1px solid var(--border); border-radius: 13px; background: var(--card); color: var(--text); box-shadow: 0 25px 80px rgba(0,0,0,.35); }
-#donation-dialog { width: min(560px,calc(100vw - 40px)); }
 dialog::backdrop { background: rgba(2,5,14,.72); backdrop-filter: blur(4px); }
 .dialog-content { padding: 20px; }
 .dialog-content h2 { margin: 0 0 8px; font-size: 16px; }
 .dialog-content p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.7; }
+#dialog-message { overflow-wrap: anywhere; white-space: pre-line; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
-.donation-list { display: grid; gap: 8px; margin-top: 16px; }
-.donation-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--input); }
-.donation-row > div { min-width: 0; }
-.donation-row strong, .donation-row span { display: block; }
-.donation-row strong { margin-bottom: 4px; font-size: 10px; }
-.donation-row span { color: var(--muted); font: 9px Consolas,monospace; overflow-wrap: anywhere; }
-.donation-row .button { flex: 0 0 auto; }
+.donation-grid { grid-template-columns: repeat(auto-fit,minmax(190px,1fr)); }
+.donation-card { display: flex; min-width: 0; flex-direction: column; align-items: center; gap: 10px; padding: 15px; text-align: center; }
+.donation-card h2 { margin: 0; font-size: 13px; }
+.donation-qr { display: block; width: 168px; max-width: 100%; height: auto; padding: 5px; border-radius: 7px; background: #fff; }
+.donation-address-label { color: var(--faint); font: 9px Consolas,monospace; }
+.donation-address { width: 100%; overflow-wrap: anywhere; color: var(--text); font: 9px/1.5 Consolas,monospace; }
+.donation-card .button { width: 100%; }
+.donation-card .button.copied { border-color: var(--green); background: color-mix(in srgb,var(--green) 18%,var(--card)); color: var(--green); }
 .footer-line { display: flex; justify-content: space-between; gap: 10px; padding: 10px 30px; border-top: 1px solid var(--border); color: var(--faint); font: 9px Consolas, monospace; }
 .muted { color: var(--muted); }
 .mono { font-family: Consolas, monospace; }

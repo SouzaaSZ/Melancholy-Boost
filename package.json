@@ -1,7 +1,7 @@
 {
   "name": "melancholy-boost-ui",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "scripts": {
     "build": "tailwindcss -c ui/tailwind.config.cjs -i ui/src/input.css -o ui/dist/styles.css --minify && node scripts/build.mjs"
   },
@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@tauri-apps/plugin-process": "^2.4.0",
-    "@tauri-apps/plugin-updater": "^2.14.1"
+    "@tauri-apps/plugin-updater": "^2.14.1",
+    "qrcode": "^1.5.4"
   }
 }

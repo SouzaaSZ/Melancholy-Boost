@@ -11,6 +11,7 @@ mod res;
 #[path = "../../src/sens.rs"]
 mod sens;
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 use std::net::{SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
@@ -21,7 +22,7 @@ use std::time::{Duration, Instant};
 
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
-use sysinfo::{Disks, System};
+use sysinfo::{Disks, System, MINIMUM_CPU_UPDATE_INTERVAL};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, State, Window, Wry};
@@ -78,10 +79,12 @@ struct WmiNamedValue {
 
 #[derive(Debug, Deserialize)]
 struct WmiMemoryModule {
-    #[serde(rename = "PartNumber")]
-    part_number: Option<String>,
-    #[serde(rename = "Manufacturer")]
-    manufacturer: Option<String>,
+    #[serde(rename = "Capacity")]
+    capacity: Option<u64>,
+    #[serde(rename = "ConfiguredClockSpeed")]
+    configured_clock_speed: Option<u32>,
+    #[serde(rename = "Speed")]
+    speed: Option<u32>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -102,7 +105,7 @@ struct WmiNetworkAdapter {
 #[serde(rename_all = "camelCase")]
 struct PowerShellHardwareInfo {
     gpu: Vec<String>,
-    memory: Vec<String>,
+    memory: Vec<WmiMemoryModule>,
     storage: Vec<String>,
 }
 
@@ -189,6 +192,40 @@ fn window_start_dragging(window: Window<Wry>) -> Result<(), String> {
 #[tauri::command]
 fn window_close(window: Window<Wry>) -> Result<(), String> {
     window.hide().map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+fn open_project_repository() -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::Shell::ShellExecuteW;
+        use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+
+        let operation = "open\0".encode_utf16().collect::<Vec<_>>();
+        let url = "https://github.com/SouzaaSZ/Melancholy-Boost\0"
+            .encode_utf16()
+            .collect::<Vec<_>>();
+        let result = unsafe {
+            ShellExecuteW(
+                std::ptr::null_mut(),
+                operation.as_ptr(),
+                url.as_ptr(),
+                std::ptr::null(),
+                std::ptr::null(),
+                SW_SHOWNORMAL,
+            )
+        };
+        if result as isize <= 32 {
+            Err("Não foi possível abrir o repositório no navegador padrão.".into())
+        } else {
+            Ok(())
+        }
+    }
+
+    #[cfg(not(windows))]
+    {
+        Err("A abertura do repositório está disponível somente no Windows.".into())
+    }
 }
 
 fn show_main_window(app: &AppHandle) -> Result<(), String> {
@@ -649,6 +686,50 @@ where
         .join(", "))
 }
 
+fn format_memory_summary(modules: &[WmiMemoryModule]) -> Option<String> {
+    let mut capacities = BTreeMap::<u64, usize>::new();
+    let mut frequencies = BTreeSet::new();
+
+    for module in modules {
+        if let Some(capacity) = module.capacity.filter(|capacity| *capacity > 0) {
+            *capacities.entry(capacity).or_default() += 1;
+        }
+        if let Some(speed) = module
+            .configured_clock_speed
+            .filter(|speed| *speed > 0)
+            .or_else(|| module.speed.filter(|speed| *speed > 0))
+        {
+            frequencies.insert(speed);
+        }
+    }
+
+    if capacities.is_empty() {
+        return None;
+    }
+
+    let total_bytes = capacities.iter().fold(0_u64, |total, (capacity, count)| {
+        total.saturating_add(capacity.saturating_mul(*count as u64))
+    });
+    let gigabyte = 1024_f64.powi(3);
+    let total_gb = (total_bytes as f64 / gigabyte).round() as u64;
+    let layout = capacities
+        .iter()
+        .map(|(capacity, count)| format!("{count}x{:.0} GB", *capacity as f64 / gigabyte))
+        .collect::<Vec<_>>()
+        .join(" + ");
+    let frequency = if frequencies.is_empty() {
+        "N/D".to_string()
+    } else {
+        frequencies
+            .iter()
+            .map(u32::to_string)
+            .collect::<Vec<_>>()
+            .join("/")
+    };
+
+    Some(format!("{total_gb} GB ({layout}) • {frequency} MHz"))
+}
+
 fn hardware_value(
     field: &str,
     result: Result<String, String>,
@@ -677,9 +758,11 @@ $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding
 $gpu = @(Get-CimInstance -ClassName Win32_VideoController -ErrorAction Stop | ForEach-Object { $_.Name } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
 $memory = @(Get-CimInstance -ClassName Win32_PhysicalMemory -ErrorAction Stop | ForEach-Object {
-    $value = [string]$_.PartNumber
-    if ([string]::IsNullOrWhiteSpace($value)) { $value = [string]$_.Manufacturer }
-    if (-not [string]::IsNullOrWhiteSpace($value)) { $value.Trim() }
+    [pscustomobject]@{
+        Capacity = $_.Capacity
+        ConfiguredClockSpeed = $_.ConfiguredClockSpeed
+        Speed = $_.Speed
+    }
 })
 $storage = @(Get-CimInstance -ClassName Win32_DiskDrive -ErrorAction Stop | ForEach-Object { $_.Model } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
 [pscustomobject]@{ gpu = $gpu; memory = $memory; storage = $storage } | ConvertTo-Json -Compress -Depth 3
@@ -695,14 +778,10 @@ fn query_hardware_info() -> HardwareInfo {
         "SELECT Name FROM Win32_VideoController",
         |row| row.name,
     );
-    let memory = distinct_hardware_values::<WmiMemoryModule, _>(
-        "SELECT PartNumber, Manufacturer FROM Win32_PhysicalMemory",
-        |row| {
-            row.part_number
-                .filter(|value| !value.trim().is_empty())
-                .or_else(|| row.manufacturer.filter(|value| !value.trim().is_empty()))
-        },
-    );
+    let memory = query_wmi::<WmiMemoryModule>(
+        "SELECT Capacity, ConfiguredClockSpeed, Speed FROM Win32_PhysicalMemory",
+    )
+    .map(|modules| format_memory_summary(&modules).unwrap_or_default());
     let storage =
         distinct_hardware_values::<WmiDiskDrive, _>("SELECT Model FROM Win32_DiskDrive", |row| {
             row.model
@@ -727,7 +806,9 @@ fn query_hardware_info() -> HardwareInfo {
     let memory = hardware_value(
         "Memória RAM",
         memory,
-        fallback.as_ref().map(|info| info.memory.join(", ")),
+        fallback
+            .as_ref()
+            .and_then(|info| format_memory_summary(&info.memory)),
         fallback_error.as_deref(),
         &mut errors,
     );
@@ -1116,7 +1197,7 @@ fn test_connection() -> Result<LatencyMeasurement, String> {
 
 fn refresh_cpu_usage(system: &mut System) -> f32 {
     system.refresh_cpu();
-    thread::sleep(Duration::from_millis(250));
+    thread::sleep(MINIMUM_CPU_UPDATE_INTERVAL);
     system.refresh_cpu();
     system.global_cpu_info().cpu_usage().clamp(0.0, 100.0)
 }
@@ -1269,6 +1350,7 @@ fn main() {
             window_minimize,
             window_start_dragging,
             window_close,
+            open_project_repository,
             list_resolutions,
             get_display_resolution,
             estimate_gaming_resolution,
@@ -1320,5 +1402,48 @@ mod tests {
         assert!(query_gpu_usage().map_or(true, |usage| {
             usage.is_finite() && (0.0..=100.0).contains(&usage)
         }));
+    }
+
+    #[test]
+    fn memory_summary_uses_module_capacity_and_configured_speed() {
+        let module_capacity = 16 * 1024 * 1024 * 1024;
+        let modules = [
+            WmiMemoryModule {
+                capacity: Some(module_capacity),
+                configured_clock_speed: Some(2666),
+                speed: Some(3200),
+            },
+            WmiMemoryModule {
+                capacity: Some(module_capacity),
+                configured_clock_speed: Some(2666),
+                speed: Some(3200),
+            },
+        ];
+
+        assert_eq!(
+            format_memory_summary(&modules).as_deref(),
+            Some("32 GB (2x16 GB) • 2666 MHz")
+        );
+    }
+
+    #[test]
+    fn memory_summary_falls_back_to_speed_and_keeps_mixed_module_sizes() {
+        let modules = [
+            WmiMemoryModule {
+                capacity: Some(8 * 1024 * 1024 * 1024),
+                configured_clock_speed: None,
+                speed: Some(3200),
+            },
+            WmiMemoryModule {
+                capacity: Some(16 * 1024 * 1024 * 1024),
+                configured_clock_speed: Some(0),
+                speed: Some(3200),
+            },
+        ];
+
+        assert_eq!(
+            format_memory_summary(&modules).as_deref(),
+            Some("24 GB (1x8 GB + 1x16 GB) • 3200 MHz")
+        );
     }
 }

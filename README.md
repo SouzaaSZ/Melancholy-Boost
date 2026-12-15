@@ -6,6 +6,8 @@ Melancholy Boost is an open-source Windows desktop application created by **Souz
 
 Download the latest signed Windows installer from [GitHub Releases](https://github.com/SouzaaSZ/Melancholy-Boost/releases/latest).
 
+See [DONATE.md](DONATE.md) for the project's donation keys and support details.
+
 Run the NSIS installer and choose whether to install for the current user or for all users. It creates Start Menu and Desktop shortcuts. Windows asks for Administrator permission because supported system tweaks require elevated access.
 
 To check for a newer release from inside the app, select **Check for updates** in the sidebar. Available updates are signature-verified before installation.

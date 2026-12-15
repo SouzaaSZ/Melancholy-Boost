@@ -1,6 +1,6 @@
 [package]
 name = "melancholy-boost"
-version = "1.0.0"
+version = "1.0.1"
 description = "Melancholy Boost desktop"
 edition = "2021"
 
@@ -19,4 +19,4 @@ tauri-plugin-updater = "2"
 [target.'cfg(windows)'.dependencies]
 winreg = "0.55"
 wmi = "0.13"
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Performance", "Win32_System_Services", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Performance", "Win32_System_Services", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }

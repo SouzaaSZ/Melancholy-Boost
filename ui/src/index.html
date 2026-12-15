@@ -13,7 +13,7 @@
         <div class="drag-region" data-tauri-drag-region>
           <div class="brand-mark" data-tauri-drag-region aria-hidden="true"><img src="./icon.svg" alt="" draggable="false" data-tauri-drag-region></div>
           <span class="brand-title" data-tauri-drag-region>MELANCHOLY BOOST • HELPER DE JOGOS &amp; BAIXA LATÊNCIA</span>
-          <span class="version-label" data-tauri-drag-region>v1.0.0</span>
+          <span class="version-label" data-tauri-drag-region>v1.0.1</span>
         </div>
         <div class="window-actions">
           <button class="window-button" data-window="minimize" aria-label="Minimizar" title="Minimizar">
@@ -81,6 +81,7 @@
             <div class="breadcrumb">melancholy <span class="muted">/</span> <strong id="breadcrumb-current">Visão Geral</strong></div>
             <div class="topline-right">
               <span class="status-pill"><span class="safe-dot"></span><span id="account-status">Verificando sessão</span></span>
+              <button class="button primary-cyan apply-pending-button" id="apply-pending-button" data-action="apply-pending" type="button" disabled>Aplicar alterações (0)</button>
             </div>
           </div>
           <main class="page-scroll" id="page-view" tabindex="-1"></main>
@@ -99,19 +100,6 @@
           <button class="button" id="dialog-cancel">Cancelar</button>
           <button class="button primary-gold" id="dialog-confirm">Confirmar</button>
         </div>
-      </div>
-    </dialog>
-    <dialog id="donation-dialog">
-      <div class="dialog-content">
-        <h2>Apoiar Projeto</h2>
-        <p>Se este aplicativo foi útil, você pode apoiar o desenvolvimento. Use os botões para copiar um endereço.</p>
-        <div class="donation-list">
-          <div class="donation-row"><div><strong>PIX</strong><span>00f8f973-05f1-4ae1-9fa4-06894a8d9180</span></div><button class="button" data-donation-copy="pix" type="button">Copiar</button></div>
-          <div class="donation-row"><div><strong>Bitcoin (BTC)</strong><span>16QENdahct6bMHYtNn75oYtdparh1LbzwH</span></div><button class="button" data-donation-copy="btc" type="button">Copiar</button></div>
-          <div class="donation-row"><div><strong>Litecoin (LTC)</strong><span>LPAQU17mYnpu5dBVCiehdV15jKEeZatArj</span></div><button class="button" data-donation-copy="ltc" type="button">Copiar</button></div>
-          <div class="donation-row"><div><strong>Ethereum (ETH · ERC20)</strong><span>0x731b6224b4e5a19722e7f7ba467a0bbcbc12028b</span></div><button class="button" data-donation-copy="eth" type="button">Copiar</button></div>
-        </div>
-        <div class="dialog-actions"><button class="button" data-close-donations type="button">Fechar</button></div>
       </div>
     </dialog>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>

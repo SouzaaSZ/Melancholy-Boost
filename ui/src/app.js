@@ -1,5 +1,6 @@
 import { relaunch } from "@tauri-apps/plugin-process";
 import { check } from "@tauri-apps/plugin-updater";
+import QRCode from "qrcode";
 
 const invoke = (...args) => {
   const command = window.__TAURI__?.core?.invoke;
@@ -9,14 +10,13 @@ const invoke = (...args) => {
 
 const icons = {
   home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z"/></svg>',
-  health: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 12h4l3-8 4 16 3-8h4"/><path d="M12 22a10 10 0 1 1 0-20 10 10 0 0 1 0 20z"/></svg>',
   settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.8 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.8-1l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.8-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.8 1l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1 0 2z"/></svg>',
   clean: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg>',
   game: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 8h12a4 4 0 0 1 3.8 5.3l-1.2 3.6a2 2 0 0 1-3.3.8L14 14h-4l-3.3 3.7a2 2 0 0 1-3.3-.8l-1.2-3.6A4 4 0 0 1 6 8z"/><path d="M7 10v4m-2-2h4m7-1h.01M18 13h.01"/></svg>',
-  drivers: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3 4 6v5c0 5 3.4 8.7 8 10 4.6-1.3 8-5 8-10V6z"/><path d="m8.5 12 2.2 2.2 4.8-5"/></svg>',
   restore: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5m4-1v5l3 2"/></svg>',
   custom: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3v3m0 12v3M3 12h3m12 0h3"/><circle cx="12" cy="12" r="6"/><path d="m9.5 12 1.7 1.7 3.5-3.5"/></svg>',
   network: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="5" cy="12" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="19" cy="19" r="2"/><path d="m7 11 10-5M7 13l10 5"/></svg>',
+  donate: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"/><path d="M8 12h8m-4-4v8"/></svg>',
 };
 
 const navigation = [
@@ -27,6 +27,7 @@ const navigation = [
     ["network", "Rede & DNS"],
     ["game", "Sensi & Resolução"],
     ["restore", "Limpeza & Restauro"],
+    ["donate", "Apoiar / Donate"],
   ] },
 ];
 
@@ -40,6 +41,9 @@ const appState = {
   tweaks: [],
   dnsMeasurements: {},
   pendingUpdate: null,
+  pendingTweaks: new Map(),
+  pendingNetworkChange: null,
+  applyingPending: false,
   profile: {
     dpi: 1600,
     sensitivity: 0.5,
@@ -59,13 +63,18 @@ const appState = {
 const navigationRoot = document.getElementById("navigation");
 const pageRoot = document.getElementById("page-view");
 const dialog = document.getElementById("confirm-dialog");
-const donationDialog = document.getElementById("donation-dialog");
 const donationAddresses = Object.freeze({
   pix: "00f8f973-05f1-4ae1-9fa4-06894a8d9180",
   btc: "16QENdahct6bMHYtNn75oYtdparh1LbzwH",
   ltc: "LPAQU17mYnpu5dBVCiehdV15jKEeZatArj",
   eth: "0x731b6224b4e5a19722e7f7ba467a0bbcbc12028b",
 });
+const donationMethods = [
+  { id: "pix", name: "Pix", label: "Chave Pix", qrValue: donationAddresses.pix },
+  { id: "btc", name: "Bitcoin (BTC)", label: "Endereço BTC", qrValue: `bitcoin:${donationAddresses.btc}` },
+  { id: "ltc", name: "Litecoin (LTC)", label: "Endereço LTC", qrValue: `litecoin:${donationAddresses.ltc}` },
+  { id: "eth", name: "Ethereum (ETH · ERC20)", label: "Endereço ETH", qrValue: `ethereum:${donationAddresses.eth}` },
+];
 let dialogResolver;
 let toastTimer;
 let statsInFlight = false;
@@ -77,6 +86,7 @@ const translations = {
     "MÓDULOS DO HELPER": "HELPER MODULES", "Visão Geral": "Overview", "Tweaks do Sistema": "System Tweaks",
     "Personalizado": "Custom", "Rede & DNS": "Network & DNS", "Sensi & Resolução": "Sensitivity & Resolution",
     "Limpeza & Restauro": "Cleanup & Restore", "IDIOMA": "LANGUAGE", "APARÊNCIA": "APPEARANCE",
+    "APOIO / OPEN SOURCE": "SUPPORT / OPEN SOURCE",
     "Sistema": "System", "Escuro": "Dark", "Claro": "Light", "MOTOR REVERSÍVEL": "REVERSIBLE ENGINE",
     "Cada ajuste pode ser desligado ou revertido ao padrão a qualquer momento.": "Every tweak can be turned off or reverted to its default at any time.",
     "UAC E DEFENDER PRESERVADOS": "UAC AND DEFENDER PRESERVED", "Verificando sessão": "Checking session",
@@ -84,7 +94,7 @@ const translations = {
     "Bem-vindo ao Melancholy Boost.": "Welcome to Melancholy Boost.",
     "Acompanhe seu sistema e use apenas os ajustes implementados no backend Rust.": "Monitor your system and use only tweaks implemented in the Rust backend.",
     "Análise & Saúde": "Analysis & Health", "Ajustes Windows": "Windows Tweaks", "Jogos & CS2": "Games & CS2",
-    "Limpeza segura": "Safe cleanup", "Limpeza & Restauro": "Cleanup & Restore",
+    "Limpeza segura": "Safe cleanup",
     "Resolução": "Resolution", "Sensibilidade & Mouse": "Sensitivity & Mouse", "Mira & Cfg.cfg": "Crosshair & Cfg.cfg",
     "Calcular": "Calculate", "Corrigir Mouse 1:1": "Fix 1:1 Mouse", "Salvar Cfg.cfg": "Save Cfg.cfg",
     "Administrador": "Administrator", "Usuário padrão": "Standard user", "Otimizado": "Optimized",
@@ -105,7 +115,7 @@ const translations = {
     "Aplicar ajustes recomendados": "Apply recommended tweaks", "PERFIL DE JOGOS EQUILIBRADO": "BALANCED GAMING PROFILE",
     "Habilita tweaks suportados com snapshots dos valores anteriores para permitir reversão.": "Enables supported tweaks and snapshots previous values for rollback.",
     "Aplicar Perfil Jogos": "Apply Gaming Profile", "Requer Administrador": "Administrator required",
-    "Limpeza segura": "Safe cleanup", "Limpeza com 1 Clique": "One-click cleanup",
+    "Limpeza com 1 Clique": "One-click cleanup",
     "Limpar cache": "Clear cache", "Telemetria ao vivo": "Live telemetry",
     "Hardware detectado": "Detected hardware", "PROCESSADOR": "PROCESSOR",
     "PLACA DE VÍDEO": "GRAPHICS CARD", "MEMÓRIA RAM": "MEMORY", "ARMAZENAMENTO": "STORAGE",
@@ -117,14 +127,14 @@ const translations = {
     "Mouse 1:1": "1:1 Mouse", "Velocidade 6/11 e aceleração desligada.": "6/11 speed with acceleration disabled.",
     "Desempenho Máximo e USB seletivo OFF": "Maximum Performance and USB selective suspend OFF",
     "Cria um plano separado, desativa suspensão seletiva USB e hibernação. Reversível pelo snapshot.": "Creates a separate plan and disables USB selective suspend and hibernation. Reversible from its snapshot.",
-    "SEGURO · REVERSÍVEL": "SAFE · REVERSIBLE", "Ajustes rápidos": "Quick tweaks",
-    "Tweaks do Sistema": "System Tweaks", "Cada toggle registra os valores anteriores e permite restaurá-los. Ações administrativas exigem elevação antes de aplicar.": "Each toggle records previous values for restoration. Administrative actions require elevation.",
+    "SEGURO · REVERSÍVEL": "SAFE · REVERSIBLE",
+    "Cada toggle registra os valores anteriores e permite restaurá-los. Ações administrativas exigem elevação antes de aplicar.": "Each toggle records previous values for restoration. Administrative actions require elevation.",
     "Aplicar perfil seguro": "Apply safe profile", "Snapshots locais para os ajustes listados.": "Local snapshots for the listed tweaks.",
     "Reverter ajustes com snapshot": "Revert snapshotted tweaks", "Proteções mantidas": "Protections preserved",
     "Intocadas:": "Untouched:", "VBS/HVCI e demais otimizações avançadas que possam afetar FACEIT AC ou Vanguard não estão disponíveis.": "VBS/HVCI and other advanced tweaks that may affect FACEIT AC or Vanguard are unavailable.",
-    "Personalizado": "Custom", "Escolha individualmente os ajustes suportados; cada estado é mantido localmente para permitir reversão.": "Choose supported tweaks individually; each state is stored locally for rollback.",
+    "Escolha individualmente os ajustes suportados; cada estado é mantido localmente para permitir reversão.": "Choose supported tweaks individually; each state is stored locally for rollback.",
     "Os valores originais ficam armazenados no arquivo local de snapshots do aplicativo. A reversão restaura esses valores, não os padrões genéricos do Windows.": "Original values are stored in the app's local snapshot file. Rollback restores those values, not generic Windows defaults.",
-    "Rede & DNS": "Network & DNS", "Medição de conexão sob ação explícita; DNS pode ser medido e alterado com confirmação e privilégios de Administrador.": "Connection tests run only on request; DNS can be measured and changed with confirmation and Administrator privileges.",
+    "Medição de conexão sob ação explícita; DNS pode ser medido e alterado com confirmação e privilégios de Administrador.": "Connection tests run only on request; DNS can be measured and changed with confirmation and Administrator privileges.",
     "Conexão & latência": "Connection & latency", "O teste mede a latência TCP até um servidor público. Não baixa nem envia arquivos.": "The test measures TCP latency to a public server. It does not download or upload files.",
     "Mede a latência TCP até um servidor público com 10 amostras. Nenhum arquivo é baixado ou enviado.": "Measures TCP latency to a public server using 10 samples. No files are downloaded or uploaded.",
     "Antes de testar:": "Before testing:",
@@ -139,7 +149,7 @@ const translations = {
     "Medir DNS": "Measure DNS", "Limpar cache DNS": "Flush DNS cache", "Não medido": "Not measured",
     "Usar mais rápido": "Use fastest", "Automático (DHCP)": "Automatic (DHCP)",
     "Alterar DNS exige Administrador; retornar a DHCP não recupera um DNS manual anterior.": "Changing DNS requires Administrator; returning to DHCP will not restore a previous manual DNS.",
-    "Limpeza & Restauro": "Cleanup & Restore", "A limpeza disponível tem escopo restrito ao cache do Windows Update; outras ações não são simuladas.": "Available cleanup is limited to Windows Update cache; unsupported actions are not simulated.",
+    "A limpeza disponível tem escopo restrito ao cache do Windows Update; outras ações não são simuladas.": "Available cleanup is limited to Windows Update cache; unsupported actions are not simulated.",
     "Arquivos temporários & logs": "Temporary files & logs", "Limpa apenas o conteúdo da pasta Temp do perfil atual e o cache de downloads do Windows Update.": "Clears only the current profile's Temp folder and Windows Update download cache.",
     "ESCOPO VALIDADO": "SCOPE VALIDATED", "Limpar Temp do usuário": "Clear user Temp", "Limpar cache de atualização": "Clear update cache",
     "Restauração & reversão": "Restore & rollback", "Crie um ponto do Windows antes de mudanças maiores; reverta os ajustes deste app usando os snapshots locais.": "Create a Windows restore point before major changes; revert this app's tweaks using local snapshots.",
@@ -172,7 +182,6 @@ const translations = {
     "Rede cabeada (Ethernet):": "Wired network (Ethernet):",
     "TCPNoDelay e TcpAckFrequency são ajustes por interface; economia de energia, se necessária, deve ser alterada somente no adaptador Ethernet.": "TCPNoDelay and TcpAckFrequency are per-interface settings; if needed, power saving should only be changed on the Ethernet adapter.",
     "NetworkThrottlingIndex é global": "NetworkThrottlingIndex is global",
-    ", não exclusivo da Ethernet. Esses ajustes não são aplicados por esta tela.": ", not Ethernet-specific. These settings are not applied by this screen.",
     "Wi-Fi:": "Wi-Fi:",
     "não aplique ajustes de economia de energia da Ethernet a adaptadores sem fio.": "do not apply Ethernet power-saving changes to wireless adapters.",
     ", não exclusivo da Ethernet. Esses ajustes não são aplicados por esta tela.": ", not Ethernet-specific. These settings are not applied by this screen.",
@@ -180,7 +189,7 @@ const translations = {
     "Executa as ferramentas originais do Windows. Requer Administrador e pode levar vários minutos; o resultado completo será exibido abaixo.": "Runs the original Windows tools. Requires Administrator and may take several minutes; full results appear below.",
     "DISM /Online /Cleanup-Image /RestoreHealth": "DISM /Online /Cleanup-Image /RestoreHealth",
     "SFC /scannow": "SFC /scannow", "Nenhuma verificação executada.": "No scan has been run.",
-    "Falha na leitura do sistema": "System read failed", "USUÁRIO DO APP": "APP USER",
+    "USUÁRIO DO APP": "APP USER",
     "MÁQUINA": "MACHINE", "Detectando…": "Detecting…", "Não detectada": "Not detected",
     "Sobre & Ajuda": "About & Help", "Autor do projeto": "Project author",
     "Conta padrão do aplicativo": "Default app user", "Identificação da máquina": "Machine identification",
@@ -189,7 +198,6 @@ const translations = {
     "Melancholy Boost é um projeto open source criado por Souza para reunir ferramentas e ajustes reversíveis para jogos.": "Melancholy Boost is an open-source project created by Souza to provide gaming tools and reversible tweaks.",
     "Versão inicial 1.0; futuras correções serão publicadas em incrementos como 1.0.1 e 1.0.2.": "Initial version 1.0; future updates will increment as 1.0.1, 1.0.2, and so on.",
     "Fechar para a bandeja": "Close to tray",
-    "Resolução": "Resolution", "Sensibilidade & Mouse": "Sensitivity & Mouse", "Mira & Cfg.cfg": "Crosshair & Cfg.cfg",
     "R_FULLSCREEN_GAMMA": "R_FULLSCREEN_GAMMA", "Contorno da mira": "Crosshair outline",
     "Exportar mira comentada (//)": "Export commented crosshair (//)",
     "Confirme antes de limpar os arquivos temporários.": "Confirm before clearing temporary files.",
@@ -238,6 +246,21 @@ const translations = {
     "Copiar": "Copy", "Endereço copiado para a área de transferência.": "Address copied to clipboard.",
     "A área de transferência não está disponível.": "Clipboard is unavailable.",
     "Pix": "Pix",
+    "Apoiar / Donate": "Support / Donate",
+    "Apoie o desenvolvimento do projeto. Escolha um método e copie a chave ou endereço.": "Support the project. Choose a method and copy its key or address.",
+    "QR Pix contém a chave como texto, não é uma cobrança Pix.": "The Pix QR encodes the key as text; it is not a Pix payment request.",
+    "QR de cripto abre o endereço em uma carteira compatível.": "Crypto QR codes open the address in a compatible wallet.",
+    "Chave Pix": "Pix key", "Endereço BTC": "BTC address", "Endereço LTC": "LTC address", "Endereço ETH": "ETH address",
+    "Copiar chave": "Copy key/address", "Copiado!": "Copied!",
+    "Falha ao gerar QR Code:": "Could not generate QR code:",
+    "Apoie / doe": "Support / donate", "Apoie o projeto": "Support the project",
+    "GUIA MANUAL": "MANUAL GUIDE", "AJUSTES AUTOMÁTICOS": "AUTOMATIC TWEAKS",
+    "Os itens abaixo são verificações manuais. Marcá-los não altera o Windows e não os inclui em Aplicar alterações.": "These are manual checks. Marking them does not change Windows or add them to Apply changes.",
+    "Os switches de ajustes são aplicados somente após confirmação em Aplicar alterações.": "Tweak switches are applied only after confirming with Apply changes.",
+    "Aplicar alterações": "Apply changes", "Você tem certeza que deseja aplicar essas alterações?": "Are you sure you want to apply these changes?",
+    "Ativar": "Enable", "Desativar": "Disable", "Definir DNS": "Set DNS", "Restaurar DNS automático": "Restore automatic DNS",
+    "Alteração DNS pendente:": "Pending DNS change:", "Alteração registrada como pendente.": "Change queued; nothing has been applied yet.",
+    "Alterações aplicadas com sucesso.": "Changes applied successfully.",
     "Minimizar": "Minimize", "Maximizar": "Maximize", "Fechar": "Close",
     "Verificar atualizações": "Check for updates", "Atualizar Agora": "Update now",
     "Uma nova versão está disponível:": "A new version is available:",
@@ -269,7 +292,7 @@ const translations = {
     "PENDENTE": "ОЖИДАНИЕ", "RECOMENDADA": "РЕКОМЕНДУЕТСЯ", "NATIVA": "ИСХОДНАЯ", "VÁLIDA": "ДОПУСТИМАЯ",
     "DPI": "DPI", "ESPESSURA": "ТОЛЩИНА", "Aceleração": "Ускорение", "Auditoria 1:1": "Проверка 1:1",
     "Tamanho recuperável": "Можно освободить", "Não estimado": "Не рассчитано", "Cancelar": "Отмена",
-    "Confirmar alteração": "Подтвердить изменение", "Otimizado": "Оптимизировано",
+    "Confirmar alteração": "Подтвердить изменение",
     "Ajustes rápidos": "Быстрые настройки", "Proteções preservadas:": "Защита сохранена:",
     "Aplicar ajustes recomendados": "Применить рекомендуемые настройки", "PERFIL DE JOGOS EQUILIBRADO": "СБАЛАНСИРОВАННЫЙ ИГРОВОЙ ПРОФИЛЬ",
     "Habilita tweaks suportados com snapshots dos valores anteriores para permitir reversão.": "Включает поддерживаемые настройки и сохраняет исходные значения для отката.",
@@ -380,6 +403,20 @@ const translations = {
     "Pix": "Pix", "Bitcoin (BTC)": "Bitcoin (BTC)", "Litecoin (LTC)": "Litecoin (LTC)", "Ethereum (ETH · ERC20)": "Ethereum (ETH · ERC20)",
     "Copiar": "Копировать", "Endereço copiado para a área de transferência.": "Адрес скопирован.",
     "A área de transferência não está disponível.": "Буфер обмена недоступен.",
+    "Apoiar / Donate": "Поддержать / Donate",
+    "Apoie o desenvolvimento do projeto. Escolha um método e copie a chave ou endereço.": "Поддержите проект. Выберите способ и скопируйте ключ или адрес.",
+    "QR Pix contém a chave como texto, não é uma cobrança Pix.": "QR Pix содержит ключ как текст, а не платёжный запрос Pix.",
+    "QR de cripto abre o endereço em uma carteira compatível.": "QR-коды криптовалют открывают адрес в совместимом кошельке.",
+    "Chave Pix": "Ключ Pix", "Endereço BTC": "Адрес BTC", "Endereço LTC": "Адрес LTC", "Endereço ETH": "Адрес ETH",
+    "Copiar chave": "Копировать ключ/адрес", "Copiado!": "Скопировано!",
+    "Apoie / doe": "Поддержать / Donate", "Apoie o projeto": "Поддержать проект",
+    "GUIA MANUAL": "РУЧНАЯ ПРОВЕРКА", "AJUSTES AUTOMÁTICOS": "АВТОМАТИЧЕСКИЕ НАСТРОЙКИ",
+    "Os itens abaixo são verificações manuais. Marcá-los não altera o Windows e não os inclui em Aplicar alterações.": "Это ручные проверки. Отметка не изменяет Windows и не добавляет пункты в применение настроек.",
+    "Os switches de ajustes são aplicados somente após confirmação em Aplicar alterações.": "Переключатели применяются только после подтверждения кнопкой применения настроек.",
+    "Aplicar alterações": "Применить изменения", "Você tem certeza que deseja aplicar essas alterações?": "Вы уверены, что хотите применить эти изменения?",
+    "Ativar": "Включить", "Desativar": "Отключить", "Definir DNS": "Настроить DNS", "Restaurar DNS automático": "Восстановить автоматический DNS",
+    "Alteração DNS pendente:": "Ожидает применения изменение DNS:", "Alteração registrada como pendente.": "Изменение ожидает применения; система пока не менялась.",
+    "Alterações aplicadas com sucesso.": "Изменения успешно применены.",
     "Minimizar": "Свернуть", "Maximizar": "Развернуть", "Fechar": "Закрыть",
     "Verificar atualizações": "Проверить обновления", "Atualizar Agora": "Обновить сейчас",
     "Uma nova versão está disponível:": "Доступна новая версия:",
@@ -522,6 +559,20 @@ const translations = {
     "Pix": "Pix", "Bitcoin (BTC)": "Bitcoin (BTC)", "Litecoin (LTC)": "Litecoin (LTC)", "Ethereum (ETH · ERC20)": "Ethereum (ETH · ERC20)",
     "Copiar": "复制", "Endereço copiado para a área de transferência.": "地址已复制。",
     "A área de transferência não está disponível.": "剪贴板不可用。",
+    "Apoiar / Donate": "支持 / Donate",
+    "Apoie o desenvolvimento do projeto. Escolha um método e copie a chave ou endereço.": "支持项目开发。选择一种方式并复制密钥或地址。",
+    "QR Pix contém a chave como texto, não é uma cobrança Pix.": "Pix 二维码仅将密钥编码为文本，并非 Pix 付款请求。",
+    "QR de cripto abre o endereço em uma carteira compatível.": "加密货币二维码可在兼容的钱包中打开地址。",
+    "Chave Pix": "Pix 密钥", "Endereço BTC": "BTC 地址", "Endereço LTC": "LTC 地址", "Endereço ETH": "ETH 地址",
+    "Copiar chave": "复制密钥/地址", "Copiado!": "已复制！",
+    "Apoie / doe": "支持 / 捐赠", "Apoie o projeto": "支持项目",
+    "GUIA MANUAL": "手动指南", "AJUSTES AUTOMÁTICOS": "自动调整",
+    "Os itens abaixo são verificações manuais. Marcá-los não altera o Windows e não os inclui em Aplicar alterações.": "以下是手动检查项。勾选不会更改 Windows，也不会加入“应用更改”。",
+    "Os switches de ajustes são aplicados somente após confirmação em Aplicar alterações.": "只有确认“应用更改”后，调整开关才会生效。",
+    "Aplicar alterações": "应用更改", "Você tem certeza que deseja aplicar essas alterações?": "确定要应用这些更改吗？",
+    "Ativar": "启用", "Desativar": "禁用", "Definir DNS": "设置 DNS", "Restaurar DNS automático": "恢复自动 DNS",
+    "Alteração DNS pendente:": "待应用的 DNS 更改：", "Alteração registrada como pendente.": "更改已排队，尚未应用。",
+    "Alterações aplicadas com sucesso.": "更改已成功应用。",
     "Minimizar": "最小化", "Maximizar": "最大化", "Fechar": "关闭",
     "Verificar atualizações": "检查更新", "Atualizar Agora": "立即更新",
     "Uma nova versão está disponível:": "发现新版本：",
@@ -668,8 +719,8 @@ function gaugeCard() {
           <path class="gauge-fill" id="gauge-fill" d="M 14 100 A 76 76 0 0 1 166 100"/>
         </svg>
         <div class="gauge-needle" id="gauge-needle"></div>
-        <div class="gauge-center"><div class="gauge-score"><span id="health-score">—</span><small> / 100</small></div><div class="gauge-status" id="health-status">Aguardando auditoria</div></div>
       </div>
+      <div class="gauge-center"><div class="gauge-score"><span id="health-score">—</span><small> / 100</small></div><div class="gauge-status" id="health-status">Aguardando auditoria</div></div>
       <div class="gauge-time" id="health-time">Sem verificação</div>
     </section>`;
 }
@@ -682,8 +733,8 @@ function homePage() {
       <div class="project-intro"><strong>Melancholy Boost</strong><span>Open source · criado por Souza</span></div>
       <div class="project-info"><span>Conta do app</span><strong>user</strong></div>
       <div class="project-info"><span>Este computador</span><strong id="project-machine">Detectando…</strong></div>
-      <div class="project-info"><span>GitHub</span><strong>Link em breve</strong></div>
-      <div class="project-info"><span>Apoie · Pix / outras</span><strong>Informações em breve</strong></div>
+      <div class="project-info"><span>GitHub</span><button class="project-link" data-action="open-github" type="button">SouzaaSZ/Melancholy-Boost</button></div>
+      <div class="project-info"><span>Apoie · Pix / outras</span><button class="project-link" data-action="open-donations" type="button">Apoiar / Donate</button></div>
     </section>
     <div class="grid grid-three">
       <section class="card hero-card gold">
@@ -762,11 +813,14 @@ const moderateServiceTweaks = [
 
 function tweakCard(tweak) {
   const state = appState.tweaks.find((item) => item.id === tweak.id);
+  const enabled = appState.pendingTweaks.has(tweak.id)
+    ? appState.pendingTweaks.get(tweak.id)
+    : Boolean(state?.enabled);
   const riskClass = tweak.level === "MODERADO" || tweak.irreversible ? "risk-warning" : "risk-safe";
-  return `<section class="card tweak-card">
+  return `<section class="card tweak-card${appState.pendingTweaks.has(tweak.id) ? " pending-change" : ""}">
     <div class="tweak-card-head"><div class="tweak-card-title">${tweak.title}</div>
       <label class="switch" aria-label="${tweak.title}">
-        <input type="checkbox" data-tweak-toggle="${tweak.id}" ${state?.enabled ? "checked" : ""}>
+        <input type="checkbox" data-tweak-toggle="${tweak.id}" ${enabled ? "checked" : ""}>
         <span class="switch-track"></span>
       </label>
     </div>
@@ -778,8 +832,12 @@ function tweakCard(tweak) {
 function updateTweakControls() {
   for (const input of document.querySelectorAll("[data-tweak-toggle]")) {
     const state = appState.tweaks.find((item) => item.id === input.dataset.tweakToggle);
-    input.checked = Boolean(state?.enabled);
-    input.disabled = false;
+    const pending = appState.pendingTweaks.has(input.dataset.tweakToggle);
+    input.checked = pending
+      ? appState.pendingTweaks.get(input.dataset.tweakToggle)
+      : Boolean(state?.enabled);
+    input.disabled = appState.applyingPending;
+    input.closest(".tweak-card")?.classList.toggle("pending-change", pending);
   }
   const footer = document.getElementById("footer-status");
   if (footer) {
@@ -788,11 +846,44 @@ function updateTweakControls() {
     const customActive = appState.tweaks.filter((item) => item.enabled && customIds.has(item.id)).length;
     footer.textContent = `MELANCHOLY BOOST • ${active}/${appState.tweaks.length} TWEAKS ATIVOS • ${customActive}/${tweakCatalog.length} PERSONALIZADOS ATIVOS`;
   }
+  updatePendingControls();
+}
+
+function pendingChangeCount() {
+  return appState.pendingTweaks.size + Number(Boolean(appState.pendingNetworkChange));
+}
+
+function updatePendingControls() {
+  const count = pendingChangeCount();
+  const button = document.getElementById("apply-pending-button");
+  if (button) {
+    button.textContent = `${uiText("Aplicar alterações")} (${count})`;
+    button.disabled = count === 0 || appState.applyingPending;
+  }
+
+  const networkNotice = document.getElementById("network-pending-status");
+  if (networkNotice) {
+    const pending = appState.pendingNetworkChange;
+    networkNotice.hidden = !pending;
+    if (pending) {
+      const description = pending.kind === "dns-server"
+        ? `${uiText("Definir DNS")} ${pending.server} — ${pending.adapter}`
+        : `${uiText("Restaurar DNS automático")} — ${pending.adapter}`;
+      networkNotice.textContent = `${uiText("Alteração DNS pendente:")} ${description}`;
+    }
+  }
+
+  document.querySelectorAll('[data-action="use-fastest-dns"], [data-action="set-dhcp"]')
+    .forEach((item) => { item.disabled = appState.applyingPending; });
 }
 
 async function loadTweakStates() {
   try {
     appState.tweaks = await invoke("get_tweak_states");
+    for (const [id, enabled] of appState.pendingTweaks) {
+      const state = appState.tweaks.find((item) => item.id === id);
+      if (state && state.enabled === enabled) appState.pendingTweaks.delete(id);
+    }
     updateTweakControls();
   } catch (error) {
     showToast(String(error), true);
@@ -862,74 +953,24 @@ async function applyDnsServer(server) {
     showToast("Selecione um adaptador ativo.", true);
     return;
   }
-  await runConfirmedAction(
-    `Usar DNS ${server}?`,
-    `O endereço ${server} será aplicado ao adaptador ${adapter}. Isso requer Administrador; para restaurar a configuração anterior, selecione Automático (DHCP) se ela era dinâmica.`,
-    "set_dns_server",
-    { adapter, server },
-  );
+  appState.pendingNetworkChange = { kind: "dns-server", adapter, server };
+  updatePendingControls();
+  showToast(uiText("Alteração registrada como pendente."));
 }
 
-async function changeTweak(input) {
+function changeTweak(input) {
   const id = input.dataset.tweakToggle;
   const enabled = input.checked;
   const state = appState.tweaks.find((item) => item.id === id);
-  const oldState = state?.enabled ?? false;
-  const tweak = [...tweakCatalog, powerTweak, ...safeServiceTweaks, ...moderateServiceTweaks].find((item) => item.id === id);
-  if (state?.requiresAdmin && appState.stats?.isAdministrator === false) {
-    input.checked = oldState;
-    await showAdminPermissionPopup();
-    return;
+  const current = Boolean(state?.enabled);
+  if (enabled === current) {
+    appState.pendingTweaks.delete(id);
+    showToast(uiText("A opção voltou ao estado atual; alteração removida da lista pendente."));
+  } else {
+    appState.pendingTweaks.set(id, enabled);
+    showToast(uiText("Alteração registrada como pendente."));
   }
-  const confirmed = await askConfirmation(
-    `${enabled ? "Ativar" : "Reverter"} ${tweak?.title ?? id}?`,
-    enabled
-      ? `${tweak?.warning ? `${tweak.warning}. ` : ""}O estado original e a configuração de inicialização do serviço serão salvos antes da alteração.`
-      : tweak?.level
-        ? "A configuração de inicialização e o estado de execução originais do serviço serão restaurados."
-        : "O snapshot local será restaurado. Se o valor original não existia, ele será removido.",
-  );
-  if (!confirmed) {
-    input.checked = oldState;
-    return;
-  }
-  input.disabled = true;
-  try {
-    await invoke("set_tweak_state", { id, enabled, confirmed: true });
-    await loadTweakStates();
-    showToast(`${tweak?.title ?? id}: ${enabled ? "ativado" : "revertido"}.`);
-    await refreshHealth();
-  } catch (error) {
-    input.checked = oldState;
-    await loadTweakStates();
-    await reportActionError(error);
-  } finally {
-    updateTweakControls();
-  }
-}
-
-function healthPage() {
-  const checks = appState.health;
-  const score = checks?.length ? Math.round(checks.filter((item) => item.passed).length / checks.length * 100) : null;
-  return `
-    ${heading("APLICATIVO / AUDITORIA", "Análise & Saúde", "Verificações somente de leitura sobre os ajustes já implementados.", '<button class="button" data-action="refresh-audit" type="button">↻ Executar auditoria</button>')}
-    <div class="split-grid">
-      <section class="card panel">
-        <h2>Integridade das configurações</h2>
-        <p class="panel-desc">Pontuação calculada sobre 7 verificações concretas; não representa um diagnóstico completo do computador.</p>
-        <div class="key-value"><span>Nota da auditoria</span><strong class="${score !== null && score >= 80 ? "accent-green" : "accent-gold"}">${score === null ? "N/D" : `${score} / 100`}</strong></div>
-        <div class="key-value"><span>Verificações atendidas</span><strong>${checks ? `${checks.filter((item) => item.passed).length} / ${checks.length}` : "N/D"}</strong></div>
-        <div class="key-value"><span>Última execução</span><strong>${appState.lastHealth ? new Date(appState.lastHealth).toLocaleTimeString("pt-BR") : "—"}</strong></div>
-        ${appState.healthError ? `<div class="notice mt-12">${esc(appState.healthError)}</div>` : ""}
-      </section>
-      <section class="card panel">
-        <h2>Itens auditados</h2>
-        <p class="panel-desc">Os valores são lidos do Registro, do plano de energia e da pasta do cache.</p>
-        ${checks?.length ? checks.map((item) => `<div class="health-row"><span>${esc(item.label)}</span><strong class="${item.passed ? "pass-mark" : "fail-mark"}">${item.passed ? "OK" : "PENDENTE"}</strong></div>`).join("") : `<div class="empty-state">${appState.healthError ? "A auditoria não pôde ser concluída." : "Carregando verificações…"}</div>`}
-      </section>
-    </div>
-    <div class="notice info mt-12">A auditoria considera mouse 1:1, plano de desempenho, Modo de Jogo, Game DVR, hibernação, atraso de menus e cache de atualização. Itens fora dessa lista não entram na nota.</div>
-  `;
+  updateTweakControls();
 }
 
 function settingsPage() {
@@ -946,18 +987,6 @@ function settingsPage() {
     <div class="section-title">Proteções mantidas</div>
     <div class="notice safe"><strong>Intocadas:</strong> UAC, Windows Defender Cloud, Restauração do Sistema e sincronização automática de data/hora.</div>
     <div class="notice info mt-12">VBS/HVCI e demais otimizações avançadas que possam afetar FACEIT AC ou Vanguard não estão disponíveis.</div>`;
-}
-
-function cleanPage() {
-  return `
-    ${heading("OTIMIZAÇÕES / LIMPEZA", "Limpeza segura", "A função existente limita a exclusão ao cache de downloads do Windows Update.")}
-    <section class="card panel">
-      <div class="hero-top"><div><h2>Cache Windows Update</h2><p class="panel-desc">Pasta verificada: <span class="mono">C:\\Windows\\SoftwareDistribution\\Download</span></p></div><span class="tag">ESCOPO RESTRITO</span></div>
-      <div class="key-value"><span>Tamanho recuperável</span><strong class="accent-cyan">Não estimado</strong></div>
-      <p class="panel-desc">Os módulos existentes não calculam tamanho antes da limpeza e não removem arquivos temporários nem hibernação. Esta ação exige Administrador e remove os itens desta pasta.</p>
-      <button class="button primary-cyan" data-action="clean-cache" type="button">Limpar cache de atualização</button>
-    </section>
-    <div class="notice mt-12"><strong>Confirmação obrigatória:</strong> o aplicativo pede confirmação e valida privilégios antes de executar a limpeza. Itens em uso geram erro explícito.</div>`;
 }
 
 function gamesPage() {
@@ -1035,29 +1064,17 @@ function crosshairPanel() {
     </div>`;
 }
 
-function driversPage() {
-  const items = [
-    ["chipset", "Chipset AMD / Intel", "Baixe o pacote diretamente do fabricante da plataforma."],
-    ["video", "Driver de vídeo limpo", "Instale o driver sem GeForce Experience ou overlays, se desejado."],
-    ["audio", "Áudio da placa-mãe", "Instale o driver oficial do fabricante da placa."],
-    ["nvidia", "Painel NVIDIA", "Selecione Preferência por desempenho máximo para o perfil do jogo."],
-    ["discord", "Overlay do Discord", "Desative o overlay para o jogo, se não for necessário."],
-  ];
-  return `
-    ${heading("DIVERSOS / CHECKLIST", "Drivers & Checklist", "Checklist local pós-formatação. Os itens ficam salvos neste navegador e não instalam drivers.")}
-    <section class="card panel"><h2>Preparação do sistema</h2><p class="panel-desc">Marque os passos concluídos; esta lista não executa comandos nem altera configurações.</p>
-      ${items.map(([id, title, description]) => `<label class="check-row"><input type="checkbox" data-checklist="${id}"><span><strong>${title}</strong><span>${description}</span></span></label>`).join("")}
-    </section>`;
-}
-
 function customPage() {
   return `
     ${heading("MÓDULOS / PERSONALIZADO", "Personalizado", "Escolha individualmente os ajustes suportados; cada estado é mantido localmente para permitir reversão.")}
     <div class="grid grid-three tweak-grid">${tweakCatalog.map((tweak) => tweakCard(tweak)).join("")}</div>
     <section class="card panel mt-12">
       <h2>Checklist pós-formatação</h2>
-      <p class="panel-desc">Checklist interativo salvo localmente; os itens não instalam drivers nem alteram configurações do sistema.</p>
+      <h3 class="checklist-subheading">GUIA MANUAL</h3>
+      <p class="panel-desc">Os itens abaixo são verificações manuais. Marcá-los não altera o Windows e não os inclui em Aplicar alterações.</p>
       ${postFormatChecklist()}
+      <h3 class="checklist-subheading mt-12">AJUSTES AUTOMÁTICOS</h3>
+      <p class="panel-desc">Os switches de ajustes são aplicados somente após confirmação em Aplicar alterações.</p>
     </section>
     <div class="notice info mt-12">Os valores originais ficam armazenados no arquivo local de snapshots do aplicativo. A reversão restaura esses valores, não os padrões genéricos do Windows.</div>`;
 }
@@ -1102,9 +1119,45 @@ function networkPage() {
           <button class="button primary-cyan" data-action="use-fastest-dns" type="button">Usar mais rápido</button>
           <button class="button" data-action="set-dhcp" type="button">Automático (DHCP)</button>
         </div>
+        <div class="notice info mt-12" id="network-pending-status" hidden></div>
       </section>
     </div>
     <div class="notice info mt-12"><strong>Importante:</strong> alterações de economia de energia são somente para Ethernet; não aplique esse ajuste ao Wi-Fi. Alterar DNS exige confirmação e Administrador. Retornar para DHCP não recupera um DNS manual anterior.</div>`;
+}
+
+function donatePage() {
+  return `
+    ${heading("APOIO / OPEN SOURCE", "Apoiar / Donate", "Apoie o desenvolvimento do projeto. Escolha um método e copie a chave ou endereço.")}
+    <div class="notice info mb-12"><strong>Pix:</strong> QR Pix contém a chave como texto, não é uma cobrança Pix. Os QR de cripto abrem o endereço em uma carteira compatível.</div>
+    <div class="grid grid-four donation-grid">
+      ${donationMethods.map((method) => `
+        <section class="card donation-card">
+          <h2>${method.name}</h2>
+          <canvas class="donation-qr" data-donation-qr="${method.id}" aria-label="${esc(method.name)} QR Code"></canvas>
+          <div class="donation-address-label">${method.label}</div>
+          <code class="donation-address">${esc(donationAddresses[method.id])}</code>
+          <button class="button primary-cyan" data-donation-copy="${method.id}" type="button">Copiar chave</button>
+        </section>
+      `).join("")}
+    </div>`;
+}
+
+async function renderDonationQrs() {
+  const canvases = [...pageRoot.querySelectorAll("[data-donation-qr]")];
+  await Promise.all(canvases.map(async (canvas) => {
+    const method = donationMethods.find((item) => item.id === canvas.dataset.donationQr);
+    if (!method) return;
+    try {
+     await QRCode.toCanvas(canvas, method.qrValue, {
+       width: 168,
+       margin: 2,
+       color: { dark: "#0d111a", light: "#ffffff" },
+     });
+    } catch (error) {
+     canvas.hidden = true;
+     showToast(`${uiText("Falha ao gerar QR Code:")} ${String(error)}`, true);
+    }
+  }));
 }
 
 function restorePage() {
@@ -1150,14 +1203,17 @@ function renderPage(page) {
     network: networkPage,
     game: gamesPage,
     restore: restorePage,
+    donate: donatePage,
   };
   pageRoot.innerHTML = pages[page]();
   translateTree(pageRoot);
   translateTree(document.getElementById("breadcrumb-current").parentElement);
   pageRoot.scrollTop = 0;
+  updateTweakControls();
   if (page === "game") bindGameTabs();
   if (page === "network") loadNetworkAdapters();
   if (page === "custom") restoreChecklist();
+  if (page === "donate") renderDonationQrs();
   if (page === "home") {
     applyStatsToPage();
     updateHealthDisplay();
@@ -1341,15 +1397,16 @@ function formatGb(value) {
 
 function setMetric(id, percent, detail, caption) {
   const value = Number.isFinite(percent) ? Math.max(0, Math.min(100, percent)) : null;
+  const precision = id === "cpu" ? 1 : 0;
   const valueNode = document.getElementById(`${id}-value`);
   const bar = document.getElementById(`${id}-bar`);
   const detailNode = document.getElementById(`${id}-detail`);
   const percentNode = document.getElementById(`${id}-percent`);
   if (!valueNode || !bar || !detailNode || !percentNode) return;
-  valueNode.innerHTML = value === null ? "N/D" : `${value.toFixed(0)}<small> %</small>`;
+  valueNode.innerHTML = value === null ? "N/D" : `${value.toFixed(precision)}<small> %</small>`;
   bar.style.width = `${value ?? 0}%`;
   detailNode.textContent = detail;
-  percentNode.textContent = caption ?? (value === null ? "N/D" : `${value.toFixed(0)}%`);
+  percentNode.textContent = caption ?? (value === null ? "N/D" : `${value.toFixed(precision)}%`);
 }
 
 function setHardware(id, value) {
@@ -1404,12 +1461,6 @@ function updateHealthDisplay() {
   if (time) time.textContent = appState.lastHealth ? `Verificado às ${new Date(appState.lastHealth).toLocaleTimeString("pt-BR")}` : "Sem verificação";
 }
 
-function renderHealthPageData() {
-  if (appState.page !== "health") return;
-  const replacement = healthPage();
-  pageRoot.innerHTML = replacement;
-}
-
 async function refreshStats() {
   if (statsInFlight) return;
   statsInFlight = true;
@@ -1444,7 +1495,6 @@ async function refreshHealth() {
     appState.healthError = String(error);
   }
   updateHealthDisplay();
-  if (appState.page === "health") renderPage("health");
 }
 
 function renderPageData() {
@@ -1468,7 +1518,85 @@ async function runConfirmedAction(title, message, command, args = {}) {
   }
 }
 
+async function applyPendingChanges() {
+  const pendingTweaks = [...appState.pendingTweaks.entries()];
+  const pendingNetworkChange = appState.pendingNetworkChange;
+  if (pendingTweaks.length === 0 && !pendingNetworkChange) return;
+
+  const descriptions = pendingTweaks.map(([id, enabled]) => {
+    const state = appState.tweaks.find((item) => item.id === id);
+    return `${uiText(enabled ? "Ativar" : "Desativar")}: ${uiText(state?.label ?? id)}`;
+  });
+  if (pendingNetworkChange) {
+    const description = pendingNetworkChange.kind === "dns-server"
+      ? `${uiText("Definir DNS")} ${pendingNetworkChange.server} — ${pendingNetworkChange.adapter}`
+      : `${uiText("Restaurar DNS automático")} — ${pendingNetworkChange.adapter}`;
+    descriptions.push(description);
+  }
+
+  const confirmed = await askConfirmation(
+    uiText("Aplicar alterações"),
+    `${uiText("Você tem certeza que deseja aplicar essas alterações?")}\n\n${descriptions.map((item) => `• ${item}`).join("\n")}`,
+    "OK",
+  );
+  if (!confirmed) return;
+
+  appState.applyingPending = true;
+  updateTweakControls();
+  try {
+    for (const [id, enabled] of pendingTweaks) {
+      await invoke("set_tweak_state", { id, enabled, confirmed: true });
+      appState.pendingTweaks.delete(id);
+      updatePendingControls();
+    }
+
+    if (pendingNetworkChange) {
+      if (pendingNetworkChange.kind === "dns-server") {
+        await invoke("set_dns_server", {
+          adapter: pendingNetworkChange.adapter,
+          server: pendingNetworkChange.server,
+          confirmed: true,
+        });
+      } else {
+        await invoke("set_dns_auto", {
+          adapter: pendingNetworkChange.adapter,
+          confirmed: true,
+        });
+      }
+      if (appState.pendingNetworkChange === pendingNetworkChange) {
+        appState.pendingNetworkChange = null;
+      }
+    }
+
+    await loadTweakStates();
+    await refreshHealth();
+    showToast(uiText("Alterações aplicadas com sucesso."));
+  } catch (error) {
+    await loadTweakStates();
+    await reportActionError(error);
+  } finally {
+    appState.applyingPending = false;
+    updateTweakControls();
+  }
+}
+
 async function handleAction(action, button) {
+  if (action === "apply-pending") {
+    await applyPendingChanges();
+    return;
+  }
+  if (action === "open-donations" || action === "support-project") {
+    renderPage("donate");
+    return;
+  }
+  if (action === "open-github") {
+    try {
+      await invoke("open_project_repository");
+    } catch (error) {
+      showToast(String(error), true);
+    }
+    return;
+  }
   if (action === "check-updates") {
     await checkForUpdates(button);
     return;
@@ -1476,9 +1604,6 @@ async function handleAction(action, button) {
   if (action === "install-update") {
     await installPendingUpdate(button);
     return;
-  }
-  if (action === "support-project") {
-    donationDialog?.showModal();
   }
   if (action === "refresh-audit") {
     await refreshHealth();
@@ -1574,12 +1699,9 @@ async function handleAction(action, button) {
     if (!adapter) {
       showToast("Selecione um adaptador ativo.", true);
     } else {
-      await runConfirmedAction(
-        `Restaurar DNS automático em ${adapter}?`,
-        "O Windows voltará a obter o DNS por DHCP. Um DNS manual anterior não será restaurado.",
-        "set_dns_auto",
-        { adapter },
-      );
+      appState.pendingNetworkChange = { kind: "dns-dhcp", adapter };
+      updatePendingControls();
+      showToast(uiText("Alteração registrada como pendente."));
     }
   }
   if (action === "test-connection") {
@@ -1688,13 +1810,18 @@ document.addEventListener("click", (event) => {
       showToast(uiText("A área de transferência não está disponível."), true);
     } else {
       navigator.clipboard.writeText(address)
-        .then(() => showToast(uiText("Endereço copiado para a área de transferência.")))
+        .then(() => {
+          donationCopyButton.textContent = uiText("Copiado!");
+          donationCopyButton.classList.add("copied");
+          window.setTimeout(() => {
+            if (!donationCopyButton.isConnected) return;
+            donationCopyButton.textContent = uiText("Copiar chave");
+            donationCopyButton.classList.remove("copied");
+          }, 1400);
+          showToast(uiText("Endereço copiado para a área de transferência."));
+        })
         .catch((error) => showToast(`Falha ao copiar: ${error}`, true));
     }
-    return;
-  }
-  if (event.target.closest("[data-close-donations]")) {
-    donationDialog?.close();
     return;
   }
   const languageButton = event.target.closest("[data-language]");
