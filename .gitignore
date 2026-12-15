@@ -1,0 +1,19 @@
+/target/
+/src-tauri/target/
+/src-tauri/gen/schemas/
+/node_modules/
+/ui/dist/
+/src-tauri/tauri.key
+/src-tauri/tauri.key.pub
+
+# Compiled Windows applications and installers
+*.exe
+*.dll
+*.msi
+*.pdb
+*.nsis
+
+# Local editor and operating-system files
+.vscode/
+.DS_Store
+Thumbs.db

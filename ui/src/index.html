@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0d111a" />
+    <title>Melancholy Boost</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="titlebar">
+        <div class="drag-region" data-tauri-drag-region>
+          <div class="brand-mark" data-tauri-drag-region aria-hidden="true"><img src="./icon.svg" alt="" draggable="false" data-tauri-drag-region></div>
+          <span class="brand-title" data-tauri-drag-region>MELANCHOLY BOOST • HELPER DE JOGOS &amp; BAIXA LATÊNCIA</span>
+          <span class="version-label" data-tauri-drag-region>v1.0.0</span>
+        </div>
+        <div class="window-actions">
+          <button class="window-button" data-window="minimize" aria-label="Minimizar" title="Minimizar">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 8h10"/></svg>
+          </button>
+          <button class="window-button close" data-window="close" aria-label="Fechar para a bandeja" title="Fechar para a bandeja">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m4 4 8 8M12 4l-8 8"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="workspace">
+        <aside class="sidebar">
+          <div class="side-brand">
+            <div class="brand-mark" aria-hidden="true"><img src="./icon.svg" alt="" draggable="false"></div>
+            <div>
+              <div class="side-brand-name">melancholy</div>
+              <div class="side-brand-sub">GAMING HELPER</div>
+            </div>
+          </div>
+          <nav id="navigation"></nav>
+          <section class="sidebar-controls">
+            <div class="sidebar-control-label" id="language-label">IDIOMA</div>
+            <div class="choice-row" aria-label="Idioma">
+              <button class="choice-button" data-language="pt-BR" data-region="BR" type="button" aria-label="Português (Brasil)" title="Português (Brasil)">
+                <svg class="flag-icon" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#009b3a"/><path d="M15 2 28 10 15 18 2 10Z" fill="#ffdf00"/><circle cx="15" cy="10" r="4.2" fill="#002776"/></svg>
+              </button>
+              <button class="choice-button" data-language="en" data-region="US" type="button" aria-label="English (United States)" title="English (United States)">
+                <svg class="flag-icon" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#b22234"/><path d="M0 1.54h30M0 4.62h30M0 7.69h30M0 10.77h30M0 13.85h30M0 16.92h30" stroke="#fff" stroke-width="1.54"/><path d="M0 0h13v10.8H0Z" fill="#3c3b6e"/><g fill="#fff"><circle cx="2" cy="2" r=".55"/><circle cx="5" cy="2" r=".55"/><circle cx="8" cy="2" r=".55"/><circle cx="11" cy="2" r=".55"/><circle cx="3.5" cy="4.5" r=".55"/><circle cx="6.5" cy="4.5" r=".55"/><circle cx="9.5" cy="4.5" r=".55"/><circle cx="2" cy="7" r=".55"/><circle cx="5" cy="7" r=".55"/><circle cx="8" cy="7" r=".55"/><circle cx="11" cy="7" r=".55"/></g></svg>
+              </button>
+              <button class="choice-button" data-language="en" data-region="GB" type="button" aria-label="English (United Kingdom)" title="English (United Kingdom)">
+                <svg class="flag-icon" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#012169"/><path d="m0 0 30 20M30 0 0 20" stroke="#fff" stroke-width="5"/><path d="m0 0 30 20M30 0 0 20" stroke="#c8102e" stroke-width="2"/><path d="M13 0h4v20h-4zM0 8h30v4H0z" fill="#fff"/><path d="M14 0h2v20h-2zM0 9h30v2H0z" fill="#c8102e"/></svg>
+              </button>
+              <button class="choice-button" data-language="ru" data-region="RU" type="button" aria-label="Русский (Россия)" title="Русский (Россия)">
+                <svg class="flag-icon" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#fff"/><path d="M0 6.67h30v6.66H0z" fill="#0039a6"/><path d="M0 13.33h30V20H0z" fill="#d52b1e"/></svg>
+              </button>
+              <button class="choice-button" data-language="zh" data-region="CN" type="button" aria-label="中文 (中国)" title="中文 (中国)">
+                <svg class="flag-icon" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#de2910"/><path d="m5 2 .8 2.2h2.3L6.2 5.5 7 7.7 5 6.3 3 7.7l.8-2.2L2 4.2h2.3z" fill="#ffde00"/></svg>
+              </button>
+            </div>
+            <div class="sidebar-control-label" id="appearance-label">APARÊNCIA</div>
+            <div class="choice-row theme-choices" aria-label="Aparência">
+              <button class="choice-button" data-theme-choice="system" type="button">Sistema</button>
+              <button class="choice-button" data-theme-choice="dark" type="button">Escuro</button>
+              <button class="choice-button" data-theme-choice="light" type="button">Claro</button>
+            </div>
+          </section>
+          <div class="reversible-card">
+            <div class="reversible-title"><span class="safe-dot"></span>MOTOR REVERSÍVEL</div>
+            <div>Cada ajuste pode ser desligado ou revertido ao padrão a qualquer momento.</div>
+          </div>
+          <div class="sidebar-foot">
+            <button class="support-button" data-action="support-project" type="button">Apoiar Projeto</button>
+            <button class="support-button update-check-button" data-action="check-updates" type="button">Verificar atualizações</button>
+            <div><span class="safe-dot"></span>UAC E DEFENDER PRESERVADOS</div>
+          </div>
+        </aside>
+
+        <section class="main-area">
+          <div class="update-banner" id="update-banner" hidden role="status" aria-live="polite">
+            <span id="update-message"></span>
+            <button class="button" id="install-update-button" data-action="install-update" type="button">Atualizar Agora</button>
+          </div>
+          <div class="topline">
+            <div class="breadcrumb">melancholy <span class="muted">/</span> <strong id="breadcrumb-current">Visão Geral</strong></div>
+            <div class="topline-right">
+              <span class="status-pill"><span class="safe-dot"></span><span id="account-status">Verificando sessão</span></span>
+            </div>
+          </div>
+          <main class="page-scroll" id="page-view" tabindex="-1"></main>
+          <footer class="footer-line">
+            <span id="footer-status">MELANCHOLY BOOST • 0/0 TWEAKS ATIVOS • 0/0 PERSONALIZADOS ATIVOS</span>
+          </footer>
+        </section>
+      </div>
+    </div>
+
+    <dialog id="confirm-dialog">
+      <div class="dialog-content">
+        <h2 id="dialog-title">Confirmar alteração</h2>
+        <p id="dialog-message">A operação altera configurações do Windows.</p>
+        <div class="dialog-actions">
+          <button class="button" id="dialog-cancel">Cancelar</button>
+          <button class="button primary-gold" id="dialog-confirm">Confirmar</button>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="donation-dialog">
+      <div class="dialog-content">
+        <h2>Apoiar Projeto</h2>
+        <p>Se este aplicativo foi útil, você pode apoiar o desenvolvimento. Use os botões para copiar um endereço.</p>
+        <div class="donation-list">
+          <div class="donation-row"><div><strong>PIX</strong><span>00f8f973-05f1-4ae1-9fa4-06894a8d9180</span></div><button class="button" data-donation-copy="pix" type="button">Copiar</button></div>
+          <div class="donation-row"><div><strong>Bitcoin (BTC)</strong><span>16QENdahct6bMHYtNn75oYtdparh1LbzwH</span></div><button class="button" data-donation-copy="btc" type="button">Copiar</button></div>
+          <div class="donation-row"><div><strong>Litecoin (LTC)</strong><span>LPAQU17mYnpu5dBVCiehdV15jKEeZatArj</span></div><button class="button" data-donation-copy="ltc" type="button">Copiar</button></div>
+          <div class="donation-row"><div><strong>Ethereum (ETH · ERC20)</strong><span>0x731b6224b4e5a19722e7f7ba467a0bbcbc12028b</span></div><button class="button" data-donation-copy="eth" type="button">Copiar</button></div>
+        </div>
+        <div class="dialog-actions"><button class="button" data-close-donations type="button">Fechar</button></div>
+      </div>
+    </dialog>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

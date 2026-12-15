@@ -1,0 +1,60 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Verify release tag matches app version
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_NAME -notmatch '^v(\d+\.\d+\.\d+)$') {
+            throw "Release tags must use the vMAJOR.MINOR.PATCH format."
+          }
+          $tagVersion = $Matches[1]
+          $appVersion = (Get-Content 'src-tauri/tauri.conf.json' -Raw | ConvertFrom-Json).version
+          if ($tagVersion -ne $appVersion) {
+            throw "Tag version $tagVersion does not match app version $appVersion."
+          }
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --version 2.13.1 --locked
+
+      - name: Build and publish signed NSIS release
+        uses: tauri-apps/tauri-action@v0
+        with:
+          projectPath: .
+          tauriScript: cargo tauri
+          tagName: ${{ github.ref_name }}
+          releaseName: Melancholy Boost ${{ github.ref_name }}
+          releaseBody: Signed Windows installer and updater manifest.
+          releaseDraft: false
+          prerelease: false
+          releaseAssetNamePattern: Melancholy-Boost_[version]_[arch][setup][ext]
+          uploadUpdaterJson: true
+          updaterJsonPreferNsis: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}

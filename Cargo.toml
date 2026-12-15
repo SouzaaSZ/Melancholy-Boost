@@ -1,0 +1,14 @@
+[package]
+name = "cs2_optimizer"
+version = "0.1.0"
+edition = "2021"
+description = "Calculadoras de CS2 e ajustes seguros para Windows 10/11"
+
+[dependencies]
+clap = { version = "4.5", features = ["derive"] }
+colored = "3.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.55"

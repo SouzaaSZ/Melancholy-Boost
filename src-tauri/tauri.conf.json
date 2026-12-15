@@ -1,0 +1,60 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Melancholy Boost",
+  "version": "1.0.0",
+  "identifier": "com.melancholyboost.desktop",
+  "build": {
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../ui/dist"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Melancholy Boost",
+        "width": 1440,
+        "height": 940,
+        "minWidth": 1120,
+        "minHeight": 760,
+        "center": true,
+        "resizable": false,
+        "maximizable": false,
+        "decorations": false,
+        "backgroundColor": "#070d1f"
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "icon": ["icons/icon.ico"],
+    "targets": ["nsis"],
+    "createUpdaterArtifacts": true,
+    "shortDescription": "Gaming and low-latency tools",
+    "category": "Utility",
+    "windows": {
+      "nsis": {
+        "installMode": "both",
+        "languages": ["English", "PortugueseBR"],
+        "displayLanguageSelector": true,
+        "startMenuFolder": "Melancholy Boost",
+        "installerIcon": "icons/icon.ico",
+        "installerHooks": "nsis/installer-hooks.nsh"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDgwQkU1MDZCMTEyMDQyMEEKUldRS1FpQVJhMUMrZ0dwWkdxVFVOM0k0azZsb3d0REVVVUFiaWt6akJDdGdjWWNSU0Fob2xXNysK",
+      "endpoints": [
+        "https://github.com/SouzaaSZ/Melancholy-Boost/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}
