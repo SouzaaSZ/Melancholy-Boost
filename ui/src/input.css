@@ -283,8 +283,12 @@ dialog::backdrop { background: rgba(2,5,14,.72); backdrop-filter: blur(4px); }
 .donation-grid { grid-template-columns: repeat(auto-fit,minmax(190px,1fr)); }
 .donation-card { display: flex; min-width: 0; flex-direction: column; align-items: center; gap: 10px; padding: 15px; text-align: center; }
 .donation-card h2 { margin: 0; font-size: 13px; }
-.donation-qr { display: block; width: 168px; max-width: 100%; height: auto; padding: 5px; border-radius: 7px; background: #fff; }
-.donation-address-label { color: var(--faint); font: 9px Consolas,monospace; }
+.donation-method-icon { width: 48px; height: 48px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 12px; background: var(--chip); }
+.donation-icon { color: var(--accent); font: 700 34px/1 "Segoe UI Symbol", "Segoe UI", sans-serif; }
+.donation-icon.pix { font-size: 40px; }
+.donation-icon.btc { color: #f7931a; }
+.donation-icon.ltc { color: #b7c1d1; }
+.donation-icon.eth { color: #8797f8; font-size: 28px; }
 .donation-address { width: 100%; overflow-wrap: anywhere; color: var(--text); font: 9px/1.5 Consolas,monospace; }
 .donation-card .button { width: 100%; }
 .donation-card .button.copied { border-color: var(--green); background: color-mix(in srgb,var(--green) 18%,var(--card)); color: var(--green); }

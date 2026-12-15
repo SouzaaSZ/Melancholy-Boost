@@ -1,6 +1,5 @@
 import { relaunch } from "@tauri-apps/plugin-process";
 import { check } from "@tauri-apps/plugin-updater";
-import QRCode from "qrcode";
 
 const invoke = (...args) => {
   const command = window.__TAURI__?.core?.invoke;
@@ -70,10 +69,10 @@ const donationAddresses = Object.freeze({
   eth: "0x731b6224b4e5a19722e7f7ba467a0bbcbc12028b",
 });
 const donationMethods = [
-  { id: "pix", name: "Pix", label: "Chave Pix", qrValue: donationAddresses.pix },
-  { id: "btc", name: "Bitcoin (BTC)", label: "Endereço BTC", qrValue: `bitcoin:${donationAddresses.btc}` },
-  { id: "ltc", name: "Litecoin (LTC)", label: "Endereço LTC", qrValue: `litecoin:${donationAddresses.ltc}` },
-  { id: "eth", name: "Ethereum (ETH · ERC20)", label: "Endereço ETH", qrValue: `ethereum:${donationAddresses.eth}` },
+  { id: "pix", name: "Pix", icon: '<span class="donation-icon pix" aria-hidden="true">✥</span>' },
+  { id: "btc", name: "Bitcoin (BTC)", icon: '<span class="donation-icon btc" aria-hidden="true">₿</span>' },
+  { id: "ltc", name: "Litecoin (LTC)", icon: '<span class="donation-icon ltc" aria-hidden="true">Ł</span>' },
+  { id: "eth", name: "Ethereum (ETH · ERC20)", icon: '<span class="donation-icon eth" aria-hidden="true">◆</span>' },
 ];
 let dialogResolver;
 let toastTimer;
@@ -136,12 +135,12 @@ const translations = {
     "Os valores originais ficam armazenados no arquivo local de snapshots do aplicativo. A reversão restaura esses valores, não os padrões genéricos do Windows.": "Original values are stored in the app's local snapshot file. Rollback restores those values, not generic Windows defaults.",
     "Medição de conexão sob ação explícita; DNS pode ser medido e alterado com confirmação e privilégios de Administrador.": "Connection tests run only on request; DNS can be measured and changed with confirmation and Administrator privileges.",
     "Conexão & latência": "Connection & latency", "O teste mede a latência TCP até um servidor público. Não baixa nem envia arquivos.": "The test measures TCP latency to a public server. It does not download or upload files.",
-    "Mede a latência TCP até um servidor público com 10 amostras. Nenhum arquivo é baixado ou enviado.": "Measures TCP latency to a public server using 10 samples. No files are downloaded or uploaded.",
+    "Mede a latência TCP até a Cloudflare (1.1.1.1) na porta 443 com 10 amostras.": "Measures TCP latency to Cloudflare (1.1.1.1) on port 443 using 10 samples.",
     "Antes de testar:": "Before testing:",
     "Feche jogos, downloads e navegadores antes de testar para não prejudicar a medição.": "Close games, downloads, and browsers before testing to avoid affecting the measurement.",
     "Testar ping": "Test ping", "Nenhuma medição realizada.": "No measurements yet.",
     "Executando 10 amostras de latência…": "Collecting 10 latency samples…",
-    "Latência TCP média": "Average TCP latency", "amostras": "samples",
+    "Latência TCP média": "Average TCP latency", "amostras": "samples", "Servidor:": "Server:",
     "Cada servidor DNS recebe 10 tentativas; pelo menos 8 precisam responder para calcular a média.": "Each DNS server gets 10 attempts; at least 8 must respond to calculate the average.",
     "Adaptadores ativos": "Active adapters", "Testar conexão": "Test connection",
     "Servidores DNS": "DNS servers", "A latência é medida por conexão TCP à porta 53; aplicar servidores altera o adaptador selecionado.": "Latency is measured using a TCP connection to port 53; applying DNS changes the selected adapter.",
@@ -241,19 +240,13 @@ const translations = {
     "Nenhuma conexão detectada": "No connection detected",
     "Não foi possível identificar as conexões de rede.": "Network connections could not be detected.",
     "LARGURA": "WIDTH", "ALTURA": "HEIGHT",
-    "Apoiar Projeto": "Support the project", "Se este aplicativo foi útil, você pode apoiar o desenvolvimento. Use os botões para copiar um endereço.": "If this app has been useful, you can support its development. Use the buttons to copy an address.",
     "Bitcoin (BTC)": "Bitcoin (BTC)", "Litecoin (LTC)": "Litecoin (LTC)", "Ethereum (ETH · ERC20)": "Ethereum (ETH · ERC20)",
     "Copiar": "Copy", "Endereço copiado para a área de transferência.": "Address copied to clipboard.",
     "A área de transferência não está disponível.": "Clipboard is unavailable.",
     "Pix": "Pix",
     "Apoiar / Donate": "Support / Donate",
     "Apoie o desenvolvimento do projeto. Escolha um método e copie a chave ou endereço.": "Support the project. Choose a method and copy its key or address.",
-    "QR Pix contém a chave como texto, não é uma cobrança Pix.": "The Pix QR encodes the key as text; it is not a Pix payment request.",
-    "QR de cripto abre o endereço em uma carteira compatível.": "Crypto QR codes open the address in a compatible wallet.",
-    "Chave Pix": "Pix key", "Endereço BTC": "BTC address", "Endereço LTC": "LTC address", "Endereço ETH": "ETH address",
-    "Copiar chave": "Copy key/address", "Copiado!": "Copied!",
-    "Falha ao gerar QR Code:": "Could not generate QR code:",
-    "Apoie / doe": "Support / donate", "Apoie o projeto": "Support the project",
+    "Copiado ✓": "Copied ✓",
     "GUIA MANUAL": "MANUAL GUIDE", "AJUSTES AUTOMÁTICOS": "AUTOMATIC TWEAKS",
     "Os itens abaixo são verificações manuais. Marcá-los não altera o Windows e não os inclui em Aplicar alterações.": "These are manual checks. Marking them does not change Windows or add them to Apply changes.",
     "Os switches de ajustes são aplicados somente após confirmação em Aplicar alterações.": "Tweak switches are applied only after confirming with Apply changes.",
@@ -391,25 +384,18 @@ const translations = {
     "Nenhuma conexão detectada": "Подключение не обнаружено",
     "Não foi possível identificar as conexões de rede.": "Не удалось определить сетевые подключения.",
     "Feche jogos, downloads e navegadores antes de testar para não prejudicar a medição.": "Перед тестом закройте игры, загрузки и браузеры, чтобы не исказить результат.",
-    "Mede a latência TCP até um servidor público com 10 amostras. Nenhum arquivo é baixado ou enviado.": "Измеряет задержку TCP до публичного сервера по 10 попыткам. Файлы не загружаются и не отправляются.",
+    "Mede a latência TCP até a Cloudflare (1.1.1.1) na porta 443 com 10 amostras.": "Измеряет задержку TCP до Cloudflare (1.1.1.1) через порт 443 по 10 попыткам.",
     "Antes de testar:": "Перед тестом:",
     "Testar ping": "Проверить задержку", "Nenhuma medição realizada.": "Измерения ещё не проводились.",
     "Executando 10 amostras de latência…": "Выполняется 10 измерений задержки…",
-    "Latência TCP média": "Средняя задержка TCP", "amostras": "измерений",
+    "Latência TCP média": "Средняя задержка TCP", "amostras": "измерений", "Servidor:": "Сервер:",
     "Cada servidor DNS recebe 10 tentativas; pelo menos 8 precisam responder para calcular a média.": "Для каждого DNS-сервера выполняется 10 попыток; для расчёта среднего должны ответить не менее 8.",
     "LARGURA": "ШИРИНА", "ALTURA": "ВЫСОТА",
-    "Apoiar Projeto": "Поддержать проект",
-    "Se este aplicativo foi útil, você pode apoiar o desenvolvimento. Use os botões para copiar um endereço.": "Если приложение оказалось полезным, поддержите его разработку. Нажмите кнопку, чтобы скопировать адрес.",
     "Pix": "Pix", "Bitcoin (BTC)": "Bitcoin (BTC)", "Litecoin (LTC)": "Litecoin (LTC)", "Ethereum (ETH · ERC20)": "Ethereum (ETH · ERC20)",
-    "Copiar": "Копировать", "Endereço copiado para a área de transferência.": "Адрес скопирован.",
+    "Copiar": "Копировать", "Copiado ✓": "Скопировано ✓", "Endereço copiado para a área de transferência.": "Адрес скопирован.",
     "A área de transferência não está disponível.": "Буфер обмена недоступен.",
     "Apoiar / Donate": "Поддержать / Donate",
     "Apoie o desenvolvimento do projeto. Escolha um método e copie a chave ou endereço.": "Поддержите проект. Выберите способ и скопируйте ключ или адрес.",
-    "QR Pix contém a chave como texto, não é uma cobrança Pix.": "QR Pix содержит ключ как текст, а не платёжный запрос Pix.",
-    "QR de cripto abre o endereço em uma carteira compatível.": "QR-коды криптовалют открывают адрес в совместимом кошельке.",
-    "Chave Pix": "Ключ Pix", "Endereço BTC": "Адрес BTC", "Endereço LTC": "Адрес LTC", "Endereço ETH": "Адрес ETH",
-    "Copiar chave": "Копировать ключ/адрес", "Copiado!": "Скопировано!",
-    "Apoie / doe": "Поддержать / Donate", "Apoie o projeto": "Поддержать проект",
     "GUIA MANUAL": "РУЧНАЯ ПРОВЕРКА", "AJUSTES AUTOMÁTICOS": "АВТОМАТИЧЕСКИЕ НАСТРОЙКИ",
     "Os itens abaixo são verificações manuais. Marcá-los não altera o Windows e não os inclui em Aplicar alterações.": "Это ручные проверки. Отметка не изменяет Windows и не добавляет пункты в применение настроек.",
     "Os switches de ajustes são aplicados somente após confirmação em Aplicar alterações.": "Переключатели применяются только после подтверждения кнопкой применения настроек.",
@@ -547,25 +533,18 @@ const translations = {
     "Nenhuma conexão detectada": "未检测到连接",
     "Não foi possível identificar as conexões de rede.": "无法检测网络连接。",
     "Feche jogos, downloads e navegadores antes de testar para não prejudicar a medição.": "测试前请关闭游戏、下载任务和浏览器，以免影响测量结果。",
-    "Mede a latência TCP até um servidor público com 10 amostras. Nenhum arquivo é baixado ou enviado.": "使用 10 次样本测量到公共服务器的 TCP 延迟，不会下载或上传文件。",
+    "Mede a latência TCP até a Cloudflare (1.1.1.1) na porta 443 com 10 amostras.": "使用 10 次样本测量到 Cloudflare (1.1.1.1) 443 端口的 TCP 延迟。",
     "Antes de testar:": "测试前：",
     "Testar ping": "测试延迟", "Nenhuma medição realizada.": "尚未测量。",
     "Executando 10 amostras de latência…": "正在进行 10 次延迟测量…",
-    "Latência TCP média": "TCP 平均延迟", "amostras": "次样本",
+    "Latência TCP média": "TCP 平均延迟", "amostras": "次样本", "Servidor:": "服务器：",
     "Cada servidor DNS recebe 10 tentativas; pelo menos 8 precisam responder para calcular a média.": "每个 DNS 服务器进行 10 次尝试，至少 8 次成功才计算平均值。",
     "LARGURA": "宽度", "ALTURA": "高度",
-    "Apoiar Projeto": "支持项目",
-    "Se este aplicativo foi útil, você pode apoiar o desenvolvimento. Use os botões para copiar um endereço.": "如果这个应用对你有帮助，可以支持项目开发。点击按钮复制收款地址。",
     "Pix": "Pix", "Bitcoin (BTC)": "Bitcoin (BTC)", "Litecoin (LTC)": "Litecoin (LTC)", "Ethereum (ETH · ERC20)": "Ethereum (ETH · ERC20)",
-    "Copiar": "复制", "Endereço copiado para a área de transferência.": "地址已复制。",
+    "Copiar": "复制", "Copiado ✓": "已复制 ✓", "Endereço copiado para a área de transferência.": "地址已复制。",
     "A área de transferência não está disponível.": "剪贴板不可用。",
     "Apoiar / Donate": "支持 / Donate",
     "Apoie o desenvolvimento do projeto. Escolha um método e copie a chave ou endereço.": "支持项目开发。选择一种方式并复制密钥或地址。",
-    "QR Pix contém a chave como texto, não é uma cobrança Pix.": "Pix 二维码仅将密钥编码为文本，并非 Pix 付款请求。",
-    "QR de cripto abre o endereço em uma carteira compatível.": "加密货币二维码可在兼容的钱包中打开地址。",
-    "Chave Pix": "Pix 密钥", "Endereço BTC": "BTC 地址", "Endereço LTC": "LTC 地址", "Endereço ETH": "ETH 地址",
-    "Copiar chave": "复制密钥/地址", "Copiado!": "已复制！",
-    "Apoie / doe": "支持 / 捐赠", "Apoie o projeto": "支持项目",
     "GUIA MANUAL": "手动指南", "AJUSTES AUTOMÁTICOS": "自动调整",
     "Os itens abaixo são verificações manuais. Marcá-los não altera o Windows e não os inclui em Aplicar alterações.": "以下是手动检查项。勾选不会更改 Windows，也不会加入“应用更改”。",
     "Os switches de ajustes são aplicados somente após confirmação em Aplicar alterações.": "只有确认“应用更改”后，调整开关才会生效。",
@@ -1099,8 +1078,8 @@ function networkPage() {
     <div class="grid grid-two">
       <section class="card panel">
         <h2>Conexão &amp; latência</h2>
-        <p class="panel-desc">Mede a latência TCP até um servidor público com 10 amostras. Nenhum arquivo é baixado ou enviado.</p>
-        <div id="network-adapter-summary" class="key-value"><span>Adaptador ativo</span><strong>Detectando…</strong></div>
+        <p class="panel-desc">Mede a latência TCP até a Cloudflare (1.1.1.1) na porta 443 com 10 amostras.</p>
+        <div class="key-value"><span>Servidor:</span><strong>Cloudflare (1.1.1.1)</strong></div>
         <button class="button primary-cyan" data-action="test-connection" type="button">Testar ping</button>
         <div id="network-result" class="result-box">Nenhuma medição realizada.</div>
       </section>
@@ -1128,36 +1107,16 @@ function networkPage() {
 function donatePage() {
   return `
     ${heading("APOIO / OPEN SOURCE", "Apoiar / Donate", "Apoie o desenvolvimento do projeto. Escolha um método e copie a chave ou endereço.")}
-    <div class="notice info mb-12"><strong>Pix:</strong> QR Pix contém a chave como texto, não é uma cobrança Pix. Os QR de cripto abrem o endereço em uma carteira compatível.</div>
     <div class="grid grid-four donation-grid">
       ${donationMethods.map((method) => `
         <section class="card donation-card">
+          <div class="donation-method-icon">${method.icon}</div>
           <h2>${method.name}</h2>
-          <canvas class="donation-qr" data-donation-qr="${method.id}" aria-label="${esc(method.name)} QR Code"></canvas>
-          <div class="donation-address-label">${method.label}</div>
           <code class="donation-address">${esc(donationAddresses[method.id])}</code>
-          <button class="button primary-cyan" data-donation-copy="${method.id}" type="button">Copiar chave</button>
+          <button class="button primary-cyan" data-donation-copy="${method.id}" type="button">Copiar</button>
         </section>
       `).join("")}
     </div>`;
-}
-
-async function renderDonationQrs() {
-  const canvases = [...pageRoot.querySelectorAll("[data-donation-qr]")];
-  await Promise.all(canvases.map(async (canvas) => {
-    const method = donationMethods.find((item) => item.id === canvas.dataset.donationQr);
-    if (!method) return;
-    try {
-     await QRCode.toCanvas(canvas, method.qrValue, {
-       width: 168,
-       margin: 2,
-       color: { dark: "#0d111a", light: "#ffffff" },
-     });
-    } catch (error) {
-     canvas.hidden = true;
-     showToast(`${uiText("Falha ao gerar QR Code:")} ${String(error)}`, true);
-    }
-  }));
 }
 
 function restorePage() {
@@ -1213,7 +1172,6 @@ function renderPage(page) {
   if (page === "game") bindGameTabs();
   if (page === "network") loadNetworkAdapters();
   if (page === "custom") restoreChecklist();
-  if (page === "donate") renderDonationQrs();
   if (page === "home") {
     applyStatsToPage();
     updateHealthDisplay();
@@ -1585,7 +1543,7 @@ async function handleAction(action, button) {
     await applyPendingChanges();
     return;
   }
-  if (action === "open-donations" || action === "support-project") {
+  if (action === "open-donations") {
     renderPage("donate");
     return;
   }
@@ -1711,7 +1669,7 @@ async function handleAction(action, button) {
     try {
       const measurement = await invoke("test_connection");
       if (result) result.textContent =
-        `${uiText("Latência TCP média")}: ${measurement.averageMs.toFixed(1)} ms (${measurement.successfulSamples}/${measurement.totalSamples} ${uiText("amostras")})`;
+        `${uiText("Servidor:")} Cloudflare (1.1.1.1) · ${uiText("Latência TCP média")}: ${measurement.averageMs.toFixed(1)} ms (${measurement.successfulSamples}/${measurement.totalSamples} ${uiText("amostras")})`;
     } catch (error) {
       if (result) result.textContent = String(error);
       showToast(String(error), true);
@@ -1811,11 +1769,11 @@ document.addEventListener("click", (event) => {
     } else {
       navigator.clipboard.writeText(address)
         .then(() => {
-          donationCopyButton.textContent = uiText("Copiado!");
+          donationCopyButton.textContent = uiText("Copiado ✓");
           donationCopyButton.classList.add("copied");
           window.setTimeout(() => {
             if (!donationCopyButton.isConnected) return;
-            donationCopyButton.textContent = uiText("Copiar chave");
+            donationCopyButton.textContent = uiText("Copiar");
             donationCopyButton.classList.remove("copied");
           }, 1400);
           showToast(uiText("Endereço copiado para a área de transferência."));

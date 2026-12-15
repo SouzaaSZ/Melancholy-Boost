@@ -965,6 +965,7 @@ fn usage_percent(used: u64, total: u64) -> f32 {
 }
 
 const DNS_SERVERS: [&str; 4] = ["1.1.1.1", "8.8.8.8", "9.9.9.9", "208.67.222.222"];
+const CLOUDFLARE_LATENCY_ADDRESS: &str = "1.1.1.1:443";
 const LATENCY_SAMPLE_COUNT: usize = 10;
 const LATENCY_MIN_SUCCESSFUL_SAMPLES: usize = 8;
 
@@ -1189,17 +1190,87 @@ fn summarize_latency_samples(samples: &[f64]) -> Result<LatencyMeasurement, Stri
 
 #[tauri::command]
 fn test_connection() -> Result<LatencyMeasurement, String> {
-    let address = "1.1.1.1:443"
+    let address = CLOUDFLARE_LATENCY_ADDRESS
         .parse()
         .map_err(|error| format!("Endereço de teste inválido: {error}"))?;
     measure_tcp_latency(address)
+}
+
+#[derive(Clone, Copy)]
+struct CpuTimes {
+    idle: u64,
+    kernel: u64,
+    user: u64,
+}
+
+fn cpu_usage_from_times(previous: CpuTimes, current: CpuTimes) -> Option<f32> {
+    let kernel_delta = current.kernel.checked_sub(previous.kernel)?;
+    let user_delta = current.user.checked_sub(previous.user)?;
+    let idle_delta = current.idle.checked_sub(previous.idle)?;
+    let total_delta = kernel_delta.checked_add(user_delta)?;
+    if total_delta == 0 || idle_delta > total_delta {
+        return None;
+    }
+
+    Some(((total_delta - idle_delta) as f64 / total_delta as f64 * 100.0).clamp(0.0, 100.0) as f32)
+}
+
+#[cfg(windows)]
+fn system_cpu_times() -> Result<CpuTimes, String> {
+    use windows_sys::Win32::Foundation::FILETIME;
+    use windows_sys::Win32::System::Threading::GetSystemTimes;
+
+    fn filetime_value(value: FILETIME) -> u64 {
+        ((value.dwHighDateTime as u64) << 32) | value.dwLowDateTime as u64
+    }
+
+    let mut idle = FILETIME::default();
+    let mut kernel = FILETIME::default();
+    let mut user = FILETIME::default();
+    if unsafe { GetSystemTimes(&mut idle, &mut kernel, &mut user) } == 0 {
+        return Err(format!(
+            "GetSystemTimes falhou: {}",
+            std::io::Error::last_os_error()
+        ));
+    }
+
+    Ok(CpuTimes {
+        idle: filetime_value(idle),
+        kernel: filetime_value(kernel),
+        user: filetime_value(user),
+    })
+}
+
+#[cfg(windows)]
+fn windows_cpu_usage_fallback() -> Result<f32, String> {
+    let previous = system_cpu_times()?;
+    thread::sleep(MINIMUM_CPU_UPDATE_INTERVAL);
+    let current = system_cpu_times()?;
+    cpu_usage_from_times(previous, current)
+        .ok_or_else(|| "GetSystemTimes não forneceu um intervalo válido de CPU.".into())
+}
+
+#[cfg(not(windows))]
+fn windows_cpu_usage_fallback() -> Result<f32, String> {
+    Err("O fallback GetSystemTimes só está disponível no Windows.".into())
 }
 
 fn refresh_cpu_usage(system: &mut System) -> f32 {
     system.refresh_cpu();
     thread::sleep(MINIMUM_CPU_UPDATE_INTERVAL);
     system.refresh_cpu();
-    system.global_cpu_info().cpu_usage().clamp(0.0, 100.0)
+    let usage = system.global_cpu_info().cpu_usage().clamp(0.0, 100.0);
+    if usage > 0.0 {
+        return usage;
+    }
+
+    match windows_cpu_usage_fallback() {
+        Ok(fallback_usage) => fallback_usage,
+        Err(error) => {
+            eprintln!("Fallback de uso de CPU indisponível: {error}");
+            usage
+        }
+    }
 }
 
 #[tauri::command]
@@ -1402,6 +1473,23 @@ mod tests {
         assert!(query_gpu_usage().map_or(true, |usage| {
             usage.is_finite() && (0.0..=100.0).contains(&usage)
         }));
+    }
+
+    #[test]
+    fn windows_cpu_fallback_uses_kernel_user_and_idle_deltas() {
+        let previous = CpuTimes {
+            idle: 100,
+            kernel: 500,
+            user: 200,
+        };
+        let current = CpuTimes {
+            idle: 160,
+            kernel: 600,
+            user: 300,
+        };
+
+        assert_eq!(cpu_usage_from_times(previous, current), Some(70.0));
+        assert_eq!(cpu_usage_from_times(previous, previous), None);
     }
 
     #[test]
